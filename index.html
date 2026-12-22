@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Goal Map</title>
+<meta name="claude:search" content="Goal Map is a visual goal board, like a digital vision board. You give each goal a picture, a reason, a finish line and one small next step, and get one gentle nudge a day. It looks like a paper collage with your own words in the centre.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#6d3f6b">
+<style>
+:root{--bg:#f7f1ea;--card:#fffdf9;--ink:#33232f;--soft:#7d6a78;--plum:#6d3f6b;--teal:#2f8f8c;--copper:#c47a45;--rose:#d79bb4;box-sizing:border-box}
+*,*:before,*:after{box-sizing:inherit}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{max-width:920px;margin:0 auto;padding:16px}
+h1,h2,.serif{font-family:Georgia,"Times New Roman",serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:1.5rem;margin:0}
+button,.btn{font:inherit;border:1px solid var(--plum);background:transparent;color:var(--plum);border-radius:999px;padding:8px 16px;cursor:pointer;text-decoration:none;display:inline-block}
+button.primary{background:var(--plum);color:#fff}
+button.danger{border-color:#a2372f;color:#a2372f}
+#nudge{background:var(--card);border-left:6px solid var(--teal);border-radius:12px;padding:12px 16px;margin:14px 0;box-shadow:0 2px 8px #0001}
+#nudge p{margin:0 0 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#board{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.tile{position:relative;aspect-ratio:1;border:0;border-radius:10px;padding:0;overflow:hidden;background:var(--card);border-top:7px solid var(--teal);box-shadow:0 3px 10px #0002;color:#fff;text-align:left}
+.tile:nth-child(even){border-top-color:var(--copper)}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tile .emoji{position:absolute;inset:0 0 30% 0;display:flex;align-items:center;justify-content:center;font-size:3.6rem}
+.tile .label{position:absolute;left:0;right:0;bottom:0;padding:26px 10px 10px;background:linear-gradient(transparent,#1d0f1ae6)}
+.tile small{display:block;text-transform:uppercase;letter-spacing:.08em;font-size:.68rem;opacity:.85}
+.tile b{font-family:Georgia,serif;font-size:1.02rem;overflow-wrap:anywhere}
+#centre{grid-column:1/-1;order:-1;background:var(--card);border:7px solid var(--rose);border-radius:12px;padding:18px;text-align:center;color:var(--ink);cursor:pointer}
+#year{font-size:2.4rem;letter-spacing:.35em;font-family:Georgia,serif;color:var(--plum)}
+#words{font-size:1.4rem;overflow-wrap:anywhere}
+.tile.add{display:flex;align-items:center;justify-content:center;border:2px dashed var(--plum);color:var(--plum);background:transparent;text-align:center}
+@media(min-width:700px){#board{grid-template-columns:repeat(3,1fr)}#centre{grid-column:2;order:0;grid-row:1/span 1;align-self:stretch;display:flex;flex-direction:column;justify-content:center}}
+dialog{width:min(520px,94vw);max-height:90vh;border:0;border-radius:16px;padding:18px;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#2a1626aa}
+label{display:block;margin:10px 0 2px;font-weight:600;font-size:.9rem}
+input,select,textarea{font:inherit;width:100%;padding:9px;border:1px solid #cdbbc8;border-radius:8px;background:#fff;color:var(--ink)}
+.hint{color:var(--soft);font-size:.85rem;margin:4px 0}
+footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Goal Map</h1><button id="install" hidden>Install</button></header>
+<section id="nudge" aria-live="polite"></section>
+<section id="board"><div id="centre" class="tile-centre" role="button" tabindex="0"><div id="year"></div><div id="words" class="serif"></div></div></section>
+<footer>
+<button id="remind">Daily reminder</button>
+<button id="backup">Backup</button>
+</footer>
+<p class="hint">Your map stays on this device. Nothing is sent anywhere.</p>
+</main>
+<dialog id="dlg"></dialog>
+<script>
+"use strict";
+const KEY="goalmap.v1";
+const AREAS={Health:"🌿",Money:"💶",Work:"💼","Home & love":"🏡","Joy & learning":"🎨",Travel:"⛰️",Other:"✨"};
+const starter=()=>({words:"I am enough",hidden:"",goals:[
+ ["g1","Health","Feel healthy and cared for","Take one quiet 10-minute pause"],
+ ["g2","Money","Start my emergency fund","Pick the amount for the first transfer"],
+ ["g3","Work","Start well in my new role","Write three goals for the first month"],
+ ["g4","Home & love","A peaceful, shared home","Plan one evening together"],
+ ["g5","Joy & learning","Have fun creating","Make something small, just for me"]
+].map(([id,area,title,step])=>({id,area,title,step,why:"",finish:"",photo:"",done:[]}))});
+const $=s=>document.querySelector(s);
+function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?"":v)}e.append(...kids.filter(k=>k!=null));return e}
+const str=v=>typeof v==="string"?v:"";
+function clean(d){if(!d||!Array.isArray(d.goals))throw new Error("Not a Goal Map backup");return{words:str(d.words),hidden:str(d.hidden),goals:d.goals.map((g,i)=>({id:str(g.id)||"g"+i+Date.now(),area:Object.hasOwn(AREAS,g.area)?g.area:"Other",title:str(g.title),step:str(g.step),why:str(g.why),finish:str(g.finish),photo:/^data:image\/(jpeg|png|webp);base64,/.test(str(g.photo))?g.photo:"",done:Array.isArray(g.done)?g.done.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,day:str(x.day)})):[]}))}}
+let state;try{const raw=localStorage.getItem(KEY);state=raw?clean(JSON.parse(raw)):starter()}catch{state=starter()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch{alertBox("This could not be saved. The device storage may be full, so try a smaller picture.");return false}}
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const dlg=$("#dlg");
+function open(...nodes){dlg.replaceChildren(...nodes);if(!dlg.open)dlg.showModal()}
+const close=()=>dlg.close();
+const btn=(text,fn,cls)=>el("button",{type:"button",class:cls,onclick:fn},text);
+function alertBox(t){open(el("p",{},t),btn("OK",close,"primary"))}
+let skip=0;
+function render(){
+ const now=new Date();$("#year").textContent=now.getMonth()===11?now.getFullYear()+1:now.getFullYear();
+ $("#words").textContent=state.words||"Tap to write your words";
+ const board=$("#board");board.querySelectorAll(".tile").forEach(t=>t.remove());
+ for(const g of state.goals)board.append(el("button",{class:"tile",type:"button",onclick:()=>view(g)},
+  g.photo?el("img",{src:g.photo,alt:""}):el("span",{class:"emoji","aria-hidden":"true"},AREAS[g.area]),
+  el("span",{class:"label"},el("small",{},g.area),el("b",{},g.title))));
+ board.append(el("button",{class:"tile add",type:"button",onclick:()=>edit()},"+ Add a goal"));
+ nudge();
+}
+function nudge(){
+ const box=$("#nudge"),list=state.goals.filter(g=>g.step);
+ if(state.hidden===today()){box.replaceChildren(el("p",{},"Resting is fine. Your map will be here tomorrow."));return}
+ if(!list.length){box.replaceChildren(el("p",{},"Add one small next step to a goal, and it will show up here."));return}
+ const g=list[(Math.floor(Date.now()/864e5)+skip)%list.length];
+ box.replaceChildren(el("p",{},`${AREAS[g.area]} One small thing for “${g.title}”:`),el("p",{class:"serif"},el("b",{},g.step)),
+  el("div",{class:"row"},btn("I did it",()=>finishStep(g),"primary"),list.length>1?btn("Show another",()=>{skip++;nudge()}):null,btn("Not today",()=>{state.hidden=today();save();nudge()})));
+}
+function finishStep(g){
+ g.done.unshift({text:g.step,day:today()});g.step="";save();render();
+ const next=el("input",{placeholder:"Something that takes 10 minutes",maxlength:140});
+ open(el("h2",{},"Well done ✨"),el("p",{},`You moved “${g.title}” forward. What is the next small step?`),next,
+  el("div",{class:"row"},btn("Save",()=>{g.step=next.value.trim();save();render();close()},"primary"),btn("Later",close)));
+}
+function view(g){
+ const sec=(h,t)=>t?el("div",{},el("label",{},h),el("div",{},t)):null;
+ open(el("h2",{},`${AREAS[g.area]} ${g.title}`),sec("Why it matters",g.why),sec("Done looks like",g.finish),sec("Next small step",g.step),
+  g.done.length?el("div",{},el("label",{},`Steps taken: ${g.done.length}`),el("ul",{},...g.done.slice(0,5).map(d=>el("li",{},`${d.text} (${d.day})`)))):null,
+  el("div",{class:"row"},g.step?btn("I did the step",()=>finishStep(g),"primary"):null,btn("Edit",()=>edit(g)),btn("Close",close)));
+}
+function shrink(file){return new Promise((ok,no)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{const s=Math.min(1,700/Math.max(img.width,img.height)),c=el("canvas",{width:Math.round(img.width*s),height:Math.round(img.height*s)});c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL("image/jpeg",.78))};img.onerror=()=>{URL.revokeObjectURL(url);no()};img.src=url})}
+function edit(g){
+ const d=g?{...g}:{area:"Health",title:"",why:"",finish:"",step:"",photo:""};
+ const f=(label,node)=>{node.id="f-"+label.replace(/\W+/g,"");return[el("label",{for:node.id},label),node]};
+ const area=el("select",{},...Object.keys(AREAS).map(a=>el("option",{selected:a===d.area},a)));
+ const title=el("input",{value:d.title,maxlength:80,placeholder:"Be concrete"});
+ const why=el("textarea",{rows:2});why.value=d.why;
+ const fin=el("textarea",{rows:2,placeholder:"What will you see when it is true?"});fin.value=d.finish;
+ const step=el("input",{value:d.step,maxlength:140,placeholder:"Something that takes 10 minutes"});
+ const file=el("input",{type:"file",accept:"image/*"});let pending=Promise.resolve();
+ file.addEventListener("change",()=>{if(file.files[0])pending=shrink(file.files[0]).then(u=>{d.photo=u},()=>{file.value="";note.textContent="That picture could not be read. Try a JPG or PNG."})});
+ const note=el("p",{class:"hint",role:"alert"});
+ open(el("h2",{},g?"Edit goal":"New goal"),...f("Area",area),...f("Goal",title),...f("Picture",file),...f("Why it matters",why),...f("Done looks like",fin),...f("Next small step",step),note,
+  el("div",{class:"row"},btn("Save",async()=>{await pending;if(!title.value.trim()){note.textContent="Give the goal a name first.";return}
+    const v={area:area.value,title:title.value.trim(),why:why.value.trim(),finish:fin.value.trim(),step:step.value.trim(),photo:d.photo};
+    const before=JSON.stringify(state);
+    if(g)Object.assign(g,v);else state.goals.push({id:"g"+Date.now(),done:[],...v});
+    if(save()){render();close()}else state=JSON.parse(before),render()},"primary"),
+   btn("Cancel",close),
+   g?btn("Delete",()=>open(el("p",{},`Delete “${g.title}”? This cannot be undone.`),el("div",{class:"row"},btn("Delete",()=>{state.goals=state.goals.filter(x=>x.id!==g.id);save();render();close()},"danger"),btn("Keep it",close))),"danger"):null));
+}
+function editWords(){const i=el("input",{value:state.words,maxlength:80});open(el("h2",{},"Your words"),i,el("div",{class:"row"},btn("Save",()=>{state.words=i.value.trim();save();render();close()},"primary"),btn("Cancel",close)))}
+$("#centre").addEventListener("click",editWords);
+$("#centre").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();editWords()}});
+const framed=window.self!==window.top;
+function download(name,type,text){const a=el("a",{href:URL.createObjectURL(new Blob([text],{type})),download:name});document.body.append(a);a.click();a.remove()}
+$("#remind").addEventListener("click",()=>{
+ const time=el("input",{type:"time",value:"09:00",id:"rt"});
+ const stamp=()=>today().replace(/-/g,"")+"T"+(time.value||"09:00").replace(":","")+"00";
+ const link=el("a",{class:"btn",target:"_blank",rel:"noopener"},"Add to Google Calendar");
+ const upd=()=>link.href="https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent("A quiet minute with my goal map")+"&dates="+stamp()+"/"+stamp()+"&recur="+encodeURIComponent("RRULE:FREQ=DAILY");
+ time.addEventListener("input",upd);upd();
+ open(el("h2",{},"One gentle reminder a day"),el("label",{for:"rt"},"Time"),time,el("p",{class:"hint"},"It goes into your calendar, so your phone reminds you. Delete the event to stop."),
+  el("div",{class:"row"},link,framed?null:btn("Other calendar",()=>download("goal-map-reminder.ics","text/calendar",["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Goal Map//EN","BEGIN:VEVENT","UID:goalmap-daily@local","DTSTAMP:"+new Date().toISOString().replace(/[-:]|\.\d+/g,""),"DTSTART:"+stamp(),"DURATION:PT5M","RRULE:FREQ=DAILY","SUMMARY:A quiet minute with my goal map","BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Goal map","TRIGGER:PT0M","END:VALARM","END:VEVENT","END:VCALENDAR",""].join("\r\n"))),btn("Close",close)));
+});
+$("#backup").addEventListener("click",()=>{
+ const box=el("textarea",{rows:4,placeholder:"Paste a backup here to restore it","aria-label":"Backup text"}),note=el("p",{class:"hint",role:"status"});
+ open(el("h2",{},"Backup"),el("p",{class:"hint"},"Keep a copy, or move your map to another device."),box,note,
+  el("div",{class:"row"},btn("Copy my map",async()=>{const t=JSON.stringify(state);try{await navigator.clipboard.writeText(t);note.textContent="Copied."}catch{box.value=t;box.select();note.textContent="Copy the text above."}},"primary"),
+   framed?null:btn("Download",()=>download("goal-map-backup.json","application/json",JSON.stringify(state))),
+   btn("Restore",()=>{let next;try{next=clean(JSON.parse(box.value))}catch{note.textContent="That is not a Goal Map backup.";return}
+     open(el("p",{},`Replace your map with this backup (${next.goals.length} goals)?`),el("div",{class:"row"},btn("Replace",()=>{const old=state;state=next;if(save())close();else state=old;render()},"danger"),btn("Cancel",close)))}),
+   btn("Close",close)));
+});
+const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+let prompt_;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt_=e;$("#install").hidden=false});
+if(!framed&&!standalone&&/iphone|ipad|ipod/i.test(navigator.userAgent))$("#install").hidden=false;
+$("#install").addEventListener("click",async()=>{if(prompt_){prompt_.prompt();await prompt_.userChoice;prompt_=null;$("#install").hidden=true}else alertBox("In Safari, tap the Share button and then “Add to Home Screen”.")});
+if(!framed&&"serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!dlg.open)render()});
+render();
+</script>
+</body>
+</html>
