@@ -23,6 +23,12 @@ button.danger{border-color:#a2372f;color:#a2372f}
 #nudge{background:var(--card);border-left:6px solid var(--teal);border-radius:12px;padding:12px 16px;margin:14px 0;box-shadow:0 2px 8px #0001}
 #nudge p{margin:0 0 8px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#guide{width:100%;margin-top:14px;padding:12px}
+#chat{max-height:42vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.bubble{padding:9px 12px;border-radius:14px;max-width:85%;overflow-wrap:anywhere;white-space:pre-wrap}
+.ai{background:#efe6ee;align-self:flex-start}
+.me{background:var(--plum);color:#fff;align-self:flex-end}
+.proposal{border:2px solid var(--rose);border-radius:12px;padding:10px 12px}
 #board{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .tile{position:relative;aspect-ratio:1;border:0;border-radius:10px;padding:0;overflow:hidden;background:var(--card);border-top:7px solid var(--teal);box-shadow:0 3px 10px #0002;color:#fff;text-align:left}
 .tile:nth-child(even){border-top-color:var(--copper)}
@@ -47,13 +53,14 @@ footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
 <body>
 <main>
 <header><h1>Goal Map</h1><button id="install" hidden>Install</button></header>
+<button id="guide" class="primary">✨ Build my map with AI</button>
 <section id="nudge" aria-live="polite"></section>
 <section id="board"><div id="centre" class="tile-centre" role="button" tabindex="0"><div id="year"></div><div id="words" class="serif"></div></div></section>
 <footer>
 <button id="remind">Daily reminder</button>
 <button id="backup">Backup</button>
 </footer>
-<p class="hint">Your map stays on this device. Nothing is sent anywhere.</p>
+<p class="hint">Your map is stored on this device. When you use the AI guide, your messages and goal names are sent to your server and to the AI provider.</p>
 </main>
 <dialog id="dlg"></dialog>
 <script>
@@ -75,7 +82,7 @@ let state;try{const raw=localStorage.getItem(KEY);state=raw?clean(JSON.parse(raw
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch{alertBox("This could not be saved. The device storage may be full, so try a smaller picture.");return false}}
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const dlg=$("#dlg");
-function open(...nodes){dlg.replaceChildren(...nodes);if(!dlg.open)dlg.showModal()}
+function open(...nodes){delete dlg.dataset.view;dlg.replaceChildren(...nodes.filter(Boolean));if(!dlg.open)dlg.showModal()}
 const close=()=>dlg.close();
 const btn=(text,fn,cls)=>el("button",{type:"button",class:cls,onclick:fn},text);
 function alertBox(t){open(el("p",{},t),btn("OK",close,"primary"))}
@@ -154,6 +161,50 @@ $("#backup").addEventListener("click",()=>{
      open(el("p",{},`Replace your map with this backup (${next.goals.length} goals)?`),el("div",{class:"row"},btn("Replace",()=>{const old=state;state=next;if(save())close();else state=old;render()},"danger"),btn("Cancel",close)))}),
    btn("Close",close)));
 });
+const API="https://n8n.collegaplus.nl/webhook/goalmap-guide",CODE="goalmap.code";
+const EXAMPLES=starter().goals;
+const untouched=g=>!g.done.length&&!g.photo&&!g.why&&!g.finish&&EXAMPLES.some(x=>x.id===g.id&&x.title===g.title&&x.step===g.step&&x.area===g.area);
+const talk=[],OPENING="What would make next year feel good?";
+let waiting=false,proposal=null;
+const getCode=()=>{try{return localStorage.getItem(CODE)||""}catch{return""}};
+const setCode=v=>{try{v?localStorage.setItem(CODE,v):localStorage.removeItem(CODE)}catch{}};
+function guide(problem=""){
+ if(framed){alertBox("The AI guide works in the online app, not in this preview.");return}
+ if(!getCode()){
+  const i=el("input",{type:"password",autocomplete:"off",id:"code"});
+  open(el("h2",{},"Your access code"),el("p",{class:"hint"},"Enter it once. It stays on this device."),problem?el("p",{role:"alert"},problem):null,el("label",{for:"code"},"Access code"),i,
+   el("div",{class:"row"},btn("Continue",()=>{if(i.value.trim()){setCode(i.value.trim());guide()}},"primary"),btn("Cancel",close)));return}
+ const log=el("div",{id:"chat",role:"log","aria-live":"polite"},el("div",{class:"bubble ai"},OPENING),...talk.map(m=>el("div",{class:"bubble "+(m.role==="user"?"me":"ai")},m.shown)));
+ if(proposal){const t=proposal;log.append(el("div",{class:"proposal"},el("b",{},`${AREAS[t.area]} ${t.title}`),el("p",{},"Why: "+t.why),el("p",{},"Done looks like: "+t.finish),el("p",{},"Next step: "+t.step),
+  el("div",{class:"row"},btn("Add to my map",()=>addTile(t),"primary"),btn("Add and edit",()=>{const g=addTile(t,true);if(g)edit(g)}),btn("Not this one",()=>{proposal=null;send("Not this one. Ask me something else.")}))))}
+ if(waiting)log.append(el("div",{class:"bubble ai"},"Thinking…"));
+ const i=el("input",{maxlength:1000,placeholder:"Type your answer","aria-label":"Your answer"});
+ const form=el("form",{class:"row",onsubmit:e=>{e.preventDefault();const v=i.value.trim();if(v&&!waiting){proposal=null;send(v)}}},i,el("button",{class:"primary",disabled:waiting},"Send"));
+ open(el("h2",{},"Build my map"),log,problem?el("p",{role:"alert"},problem):null,form,el("div",{class:"row"},btn("Close",close),btn("Start over",()=>{talk.length=0;proposal=null;guide()})));
+ dlg.dataset.view="guide";log.scrollTop=log.scrollHeight;if(!waiting)i.focus();
+}
+const showing=()=>dlg.open&&dlg.dataset.view==="guide"&&!!$("#chat");
+async function send(text){
+ const mine={role:"user",content:text,shown:text};talk.push(mine);waiting=true;guide();
+ let problem="";
+ try{
+  const res=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json","X-Goalmap-Code":getCode()},body:JSON.stringify({messages:talk.slice(-20).map(({role,content})=>({role,content})),goals:state.goals.filter(g=>!untouched(g)).map(g=>g.title)}),signal:AbortSignal.timeout(70000)});
+  if(res.status===401||res.status===403){setCode("");talk.pop();waiting=false;if(showing())guide("That code was not accepted.");return}
+  if(!res.ok)throw new Error();
+  const a=await res.json();if(!str(a.message))throw new Error();
+  const tile=a.has_tile&&str(a.title)?{area:Object.hasOwn(AREAS,a.area)?a.area:"Other",title:str(a.title).slice(0,80),why:str(a.why),finish:str(a.finish),step:str(a.step).slice(0,140)}:null;
+  talk.push({role:"assistant",shown:a.message,content:a.message+(tile?` [Proposed tile: ${tile.title}. Why: ${tile.why}. Done: ${tile.finish}. Step: ${tile.step}]`:"")});
+  proposal=tile;
+ }catch{talk.pop();problem="The guide could not be reached. Your answer was not sent, so please try again."}
+ waiting=false;if(showing()){guide(problem);if(problem)$("#chat input, dialog form input").value=text}
+}
+function addTile(t,quiet){
+ const before=JSON.stringify(state),g={id:"g"+Date.now(),photo:"",done:[],...t};
+ state.goals=state.goals.filter(x=>!(x.area===t.area&&untouched(x)));state.goals.push(g);
+ if(!save()){state=JSON.parse(before);render();return null}
+ proposal=null;render();if(!quiet)send(`I added the tile "${t.title}".`);return g;
+}
+$("#guide").addEventListener("click",()=>guide());
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
 let prompt_;
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt_=e;$("#install").hidden=false});
