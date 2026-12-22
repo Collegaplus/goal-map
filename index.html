@@ -129,17 +129,22 @@ function today_card(){
  const box=$("#nudge");
  if(!state.goals.length){box.replaceChildren(el("p",{},"Start by choosing what you want more of."),btn("Choose my goals",pick,"primary"));return}
  if(state.hidden===today()){box.replaceChildren(el("p",{},"Resting is fine. Your steps will be here tomorrow."));return}
- const day=Math.floor(Date.now()/864e5);
- const open_=state.goals.filter(g=>g.step&&!g.done.some(d=>d.day===today()));
- const some=open_.map((_,i)=>open_[(day+i)%open_.length]).slice(0,3);
- const rows=some.map(g=>el("div",{class:"step"},el("div",{},el("small",{},g.title),g.step),
-  el("button",{type:"button",class:"primary","aria-label":"Done: "+g.step,onclick:()=>finishStep(g)},"✓"),
-  getCode()&&!framed?el("button",{type:"button",disabled:asking,"aria-label":"Another idea for "+g.title,onclick:()=>suggest([g])},"↻"):null));
+ let open_=0;
+ const rows=state.goals.map(g=>{
+  const did=g.done.find(d=>d.day===today());
+  const head=el("small",{},g.title);
+  if(did)return el("div",{class:"step"},el("div",{},head,did.text),el("span",{"aria-label":"Done today"},"✅"));
+  if(!g.step)return el("div",{class:"step"},el("div",{},head,asking?"…":"No step yet"),el("button",{type:"button","aria-label":"Add a step for "+g.title,onclick:()=>edit(g)},"+"));
+  open_++;
+  return el("div",{class:"step"},el("div",{},head,g.step),
+   el("button",{type:"button",class:"primary","aria-label":"Done: "+g.step,onclick:()=>finishStep(g)},"✓"),
+   getCode()&&!framed?el("button",{type:"button",disabled:asking,"aria-label":"Another idea for "+g.title,onclick:()=>suggest([g])},"↻"):null);
+ });
  box.replaceChildren(...[el("p",{},el("b",{},"Today's small steps")),...rows,
-  !rows.length?el("p",{},state.goals.some(g=>g.done.some(d=>d.day===today()))?"Well done. That is enough for today ✨":"Tap a goal and add a next step."):null,
+  !open_&&state.goals.some(g=>g.done.some(d=>d.day===today()))?el("p",{},"Well done. That is enough for today ✨"):null,
   asking?el("p",{class:"hint",role:"status"},"Thinking of ideas…"):null,
   aiProblem?el("p",{class:"hint",role:"alert"},aiProblem):null,
-  el("div",{class:"row"},!getCode()&&!framed?btn("Turn on AI suggestions",()=>aiSettings()):null,rows.length?btn("Not today",()=>{state.hidden=today();save();today_card()}):null)].filter(Boolean));
+  el("div",{class:"row"},!getCode()&&!framed?btn("Turn on AI suggestions",()=>aiSettings()):null,open_?btn("Not today",()=>{state.hidden=today();save();today_card()}):null)].filter(Boolean));
 }
 function finishStep(g){
  g.done.unshift({text:g.step,day:today()});g.step="";g.own=false;save();render();
@@ -219,20 +224,23 @@ function aiSettings(problem=""){
 async function suggest(only){
  if(framed||!getCode()||asking)return;
  if(!only&&tried===today())return;
- const list=(only||state.goals.filter(g=>!g.own&&g.stepDay!==today())).slice(0,8);
- if(!list.length)return;
+ const all=only||state.goals.filter(g=>!g.own&&g.stepDay!==today());
+ if(!all.length)return;
  if(!only)tried=today();
  asking=true;aiProblem="";today_card();
  try{
-  const res=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json","X-Goalmap-Code":getCode()},signal:AbortSignal.timeout(70000),
-   body:JSON.stringify({goals:list.map(g=>({title:g.title,area:g.area,why:g.why,finish:g.finish,recent:g.done.slice(0,5).map(d=>d.text),skip:only?g.step:""}))})});
-  if(res.status===401||res.status===403){setCode("");asking=false;render();aiSettings("That code was not accepted.");return}
-  if(!res.ok)throw new Error();
-  const a=await res.json();if(!Array.isArray(a.steps))throw new Error();
-  let got=0;
-  for(const x of a.steps){const g=list[x?.n],now=g&&state.goals.find(y=>y.id===g.id);if(now&&str(x.step)){now.step=x.step.slice(0,140);now.stepDay=today();now.own=false;got++}}
-  if(!got)throw new Error();
-  save();
+  for(let from=0;from<all.length;from+=8){
+   const list=all.slice(from,from+8);
+   const res=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json","X-Goalmap-Code":getCode()},signal:AbortSignal.timeout(70000),
+    body:JSON.stringify({goals:list.map(g=>({title:g.title,area:g.area,why:g.why,finish:g.finish,recent:g.done.slice(0,5).map(d=>d.text),skip:only?g.step:""}))})});
+   if(res.status===401||res.status===403){setCode("");asking=false;render();aiSettings("That code was not accepted.");return}
+   if(!res.ok)throw new Error();
+   const a=await res.json();if(!Array.isArray(a.steps))throw new Error();
+   let got=0;
+   for(const x of a.steps){const g=list[x?.n],now=g&&state.goals.find(y=>y.id===g.id);if(now&&str(x.step)){now.step=x.step.slice(0,140);now.stepDay=today();now.own=false;got++}}
+   if(!got)throw new Error();
+   save();
+  }
  }catch{aiProblem="No new ideas right now. These steps still count."}
  asking=false;render();
 }
