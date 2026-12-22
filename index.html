@@ -27,7 +27,7 @@ button.danger{border-color:#a2372f;color:#a2372f}
 .step{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #eadfe6}
 .step div{flex:1;min-width:0;overflow-wrap:anywhere}
 .step small{display:block;color:var(--soft)}
-.step button{padding:6px 12px}
+.step button{padding:6px 10px}
 #picks{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}
 #picks button{border-radius:12px;text-align:left;padding:10px;border-color:#cdbbc8;color:var(--ink)}
 #picks button[aria-pressed="true"]{background:var(--plum);border-color:var(--plum);color:#fff}
@@ -96,7 +96,7 @@ const preset=g=>COMMON.find(c=>c.key===g.key);
 const $=s=>document.querySelector(s);
 function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?"":v)}e.append(...kids.filter(k=>k!=null));return e}
 const str=v=>typeof v==="string"?v:"";
-function clean(d){if(!d||!Array.isArray(d.goals))throw new Error("Not a Goal Map backup");return{words:str(d.words),hidden:str(d.hidden),goals:d.goals.map((g,i)=>({id:str(g.id)||"g"+i+Date.now(),area:Object.hasOwn(AREAS,g.area)?g.area:"Other",title:str(g.title),step:str(g.step),key:str(g.key),stepDay:str(g.stepDay),own:g.own===true,why:str(g.why),finish:str(g.finish),photo:/^data:image\/(jpeg|png|webp);base64,/.test(str(g.photo))?g.photo:"",done:Array.isArray(g.done)?g.done.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,day:str(x.day)})):[]}))}}
+function clean(d){if(!d||!Array.isArray(d.goals))throw new Error("Not a Goal Map backup");return{words:str(d.words),hidden:str(d.hidden),goals:d.goals.map((g,i)=>({id:str(g.id)||"g"+i+Date.now(),area:Object.hasOwn(AREAS,g.area)?g.area:"Other",title:str(g.title),step:str(g.step),key:str(g.key),stepDay:str(g.stepDay),own:g.own===true,pause:str(g.pause),why:str(g.why),finish:str(g.finish),photo:/^data:image\/(jpeg|png|webp);base64,/.test(str(g.photo))?g.photo:"",done:Array.isArray(g.done)?g.done.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,day:str(x.day)})):[]}))}}
 let state;try{const raw=localStorage.getItem(KEY);state=raw?clean(JSON.parse(raw)):starter()}catch{state=starter()}
 state.goals=state.goals.filter(g=>!untouched(g));
 // Once: drop today's suggested steps so that improved suggestions replace them.
@@ -128,23 +128,30 @@ function render(){
 function today_card(){
  const box=$("#nudge");
  if(!state.goals.length){box.replaceChildren(el("p",{},"Start by choosing what you want more of."),btn("Choose my goals",pick,"primary"));return}
- if(state.hidden===today()){box.replaceChildren(el("p",{},"Resting is fine. Your steps will be here tomorrow."));return}
  let open_=0;
  const rows=state.goals.map(g=>{
   const did=g.done.find(d=>d.day===today());
   const head=el("small",{},g.title);
+  if(g.pause>today())return el("div",{class:"step"},el("div",{},head,g.pause===day(1)?"Resting today":"Paused until "+new Date(g.pause+"T12:00").toLocaleDateString(undefined,{day:"numeric",month:"long"})),
+   el("button",{type:"button","aria-label":"Resume "+g.title,onclick:()=>{g.pause="";tried="";save();today_card();suggest()}},"Resume"));
   if(did)return el("div",{class:"step"},el("div",{},head,did.text),el("span",{"aria-label":"Done today"},"✅"));
   if(!g.step)return el("div",{class:"step"},el("div",{},head,asking?"…":"No step yet"),el("button",{type:"button","aria-label":"Add a step for "+g.title,onclick:()=>edit(g)},"+"));
   open_++;
   return el("div",{class:"step"},el("div",{},head,g.step),
    el("button",{type:"button",class:"primary","aria-label":"Done: "+g.step,onclick:()=>finishStep(g)},"✓"),
-   getCode()&&!framed?el("button",{type:"button",disabled:asking,"aria-label":"Another idea for "+g.title,onclick:()=>suggest([g])},"↻"):null);
+   getCode()&&!framed?el("button",{type:"button",disabled:asking,"aria-label":"Another idea for "+g.title,onclick:()=>suggest([g])},"↻"):null,
+   el("button",{type:"button","aria-label":"Pause "+g.title,onclick:()=>pause(g)},"💤"));
  });
  box.replaceChildren(...[el("p",{},el("b",{},"Today's small steps")),...rows,
   !open_&&state.goals.some(g=>g.done.some(d=>d.day===today()))?el("p",{},"Well done. That is enough for today ✨"):null,
   asking?el("p",{class:"hint",role:"status"},"Thinking of ideas…"):null,
   aiProblem?el("p",{class:"hint",role:"alert"},aiProblem):null,
-  el("div",{class:"row"},!getCode()&&!framed?btn("Turn on AI suggestions",()=>aiSettings()):null,open_?btn("Not today",()=>{state.hidden=today();save();today_card()}):null)].filter(Boolean));
+  el("div",{class:"row"},!getCode()&&!framed?btn("Turn on AI suggestions",()=>aiSettings()):null)].filter(Boolean));
+}
+const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+function pause(g){
+ const set=n=>()=>{g.pause=day(n);save();close();today_card()};
+ open(el("h2",{},"Pause this goal"),el("p",{},g.title),el("div",{class:"row"},btn("Not today",set(1),"primary"),btn("1 week",set(7)),btn("2 weeks",set(14)),btn("Cancel",close)));
 }
 function finishStep(g){
  g.done.unshift({text:g.step,day:today()});g.step="";g.own=false;save();render();
@@ -224,7 +231,7 @@ function aiSettings(problem=""){
 async function suggest(only){
  if(framed||!getCode()||asking)return;
  if(!only&&tried===today())return;
- const all=only||state.goals.filter(g=>!g.own&&g.stepDay!==today());
+ const all=only||state.goals.filter(g=>!g.own&&g.stepDay!==today()&&!(g.pause>today()));
  if(!all.length)return;
  if(!only)tried=today();
  asking=true;aiProblem="";today_card();
