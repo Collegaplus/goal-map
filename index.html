@@ -99,6 +99,8 @@ const str=v=>typeof v==="string"?v:"";
 function clean(d){if(!d||!Array.isArray(d.goals))throw new Error("Not a Goal Map backup");return{words:str(d.words),hidden:str(d.hidden),goals:d.goals.map((g,i)=>({id:str(g.id)||"g"+i+Date.now(),area:Object.hasOwn(AREAS,g.area)?g.area:"Other",title:str(g.title),step:str(g.step),key:str(g.key),stepDay:str(g.stepDay),own:g.own===true,why:str(g.why),finish:str(g.finish),photo:/^data:image\/(jpeg|png|webp);base64,/.test(str(g.photo))?g.photo:"",done:Array.isArray(g.done)?g.done.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,day:str(x.day)})):[]}))}}
 let state;try{const raw=localStorage.getItem(KEY);state=raw?clean(JSON.parse(raw)):starter()}catch{state=starter()}
 state.goals=state.goals.filter(g=>!untouched(g));
+// Once: drop today's suggested steps so that improved suggestions replace them.
+try{if(!localStorage.getItem("goalmap.fresh1")){for(const g of state.goals)if(!g.own&&g.stepDay){g.step="";g.stepDay=""}localStorage.setItem("goalmap.v1",JSON.stringify(state));localStorage.setItem("goalmap.fresh1","1")}}catch{}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch{alertBox("This could not be saved. The device storage may be full, so try a smaller picture.");return false}}
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const dlg=$("#dlg");
