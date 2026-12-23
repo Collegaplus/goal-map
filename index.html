@@ -87,6 +87,7 @@ footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
 .goalname{border:0;background:none;padding:6px 0;font-weight:700;text-align:left;color:var(--ink)}
 ul.over{list-style:none;padding:0;margin:0 0 10px}ul.over li{display:flex;gap:8px;padding:3px 0}ul.over small{color:var(--soft)}
 .guide{border-bottom:1px dashed #6b3f6b55;margin-bottom:12px;padding-bottom:12px}.guide h3{margin:0 0 6px}.joke{font-style:italic;margin-bottom:6px}
+.lessonbox{background:#f3e9f3;border-radius:14px;padding:4px 14px;margin:10px 0}.lesson{white-space:pre-line;line-height:1.55}
 </style>
 </head>
 <body>
@@ -103,7 +104,7 @@ ul.over{list-style:none;padding:0;margin:0 0 10px}ul.over li{display:flex;gap:8p
 <button id="backup">Backup</button>
 </footer>
 <p class="hint" id="saved" role="status"></p>
-<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 20.</p>
+<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 21.</p>
 </main>
 <dialog id="dlg"></dialog>
 <script>
@@ -224,7 +225,7 @@ function showGoal(){
  const sec=(h,t)=>t?el("p",{},el("b",{},h+": "),t):null;
  open(el("h2",{},`${preset(g)?.icon||AREAS[g.area]} ${g.title}`),gallery,
   pics.length<4?el("label",{for:"add"},pics.length?"Add another picture":"Add your picture"):null,pics.length<4?file:null,note,
-  step_row(g),...status(),...plan_block(g),sec("Why it matters",g.why),sec("Done looks like",g.finish),
+  step_row(g),learns(g)?lesson_box(g):null,...status(),...plan_block(g),sec("Why it matters",g.why),sec("Done looks like",g.finish),
   g.notes?el("details",{},el("summary",{},"🔒 Private notes"),el("p",{class:"keep"},g.notes)):null,
   g.done.length?el("p",{class:"hint"},`Small steps taken: ${g.done.length}`):null,
   g.area==="Money"?sideBox:null,
@@ -409,14 +410,36 @@ async function guide(){
 // Without AI, or until it answers, the app still picks a goal by itself.
 function guide_box(){
  const saved=readGuide(),list=awake(),g=list.find(x=>x.id===saved?.id)||list[dayNo()%(list.length||1)];
- const did=g?.done.find(d=>d.day===today());
+ const did=g?.done.find(d=>d.day===today()),pupil=list.find(learns);
  return el("div",{class:"guide"},el("h3",{},"🧭 Your guide for today"),
   g?el("p",{},saved&&saved.id===g.id?saved.message:`Today, give a little attention to “${g.title}”. Small is enough.`):null,
   g&&(did||g.step)?el("p",{},el("b",{},did?`✅ ${did.text}`:`👉 ${g.step}`)):null,
   g?el("div",{class:"row"},!did&&g.step?btn("✓ Done",()=>finishStep(g),"primary"):null,btn("Open goal",()=>{sheet=g.id;showGoal()})):null,
+  pupil?el("div",{class:"row"},btn("📖 Today's lesson",()=>{sheet=pupil.id;showGoal()})):null,
   el("p",{class:"joke"},"😄 "+JOKES[(dayNo()+extraJoke)%JOKES.length]),
   el("div",{class:"row"},btn("Another one",()=>{extraJoke++;today_card()})));
 }
+// Learning goals get the knowledge handed to them, one short lesson a day.
+const learns=g=>g.key==="invest"||g.area==="Joy & learning"||/\b(learn|study|course|language)|naucz|leren/i.test(g.title);
+const lessons=()=>{try{return JSON.parse(localStorage.getItem("goalmap.lessons"))||{}}catch{return{}}};
+const asked={};
+async function teach(g,box,again){
+ const show=l=>{box.replaceChildren(el("h3",{},"📖 "+l.title),el("p",{class:"lesson"},l.lesson),
+  l.try_it?el("p",{},el("b",{},"Try it: "),l.try_it):null,
+  el("p",{class:"hint"},"Written by AI, so check anything you act on. ",l.search?el("a",{href:"https://www.google.com/search?q="+encodeURIComponent(l.search),target:"_blank",rel:"noopener"},"Read more"):null),
+  el("div",{class:"row"},btn("Teach me the next one",()=>teach(g,box,true))))};
+ const all=lessons(),had=all[g.id];
+ if(had&&had.day===today()&&!again)return show(had);
+ if(!getCode()){box.replaceChildren(el("p",{class:"hint"},"Turn on AI to get your lessons."));return}
+ box.replaceChildren(el("p",{class:"hint",role:"status"},"📖 Preparing your lesson…"));
+ try{
+  asked[g.id]||=ask({kind:"lesson",title:g.title,focus:g.focus,past:had?.past||[]}).finally(()=>delete asked[g.id]);
+  const a=await asked[g.id];if(!str(a.title)||!str(a.lesson))throw new Error();
+  const l={day:today(),title:a.title,lesson:a.lesson,try_it:str(a.try_it),search:str(a.search),past:[a.title,...(had?.past||[]).filter(t=>t!==a.title)].slice(0,30)};
+  localStorage.setItem("goalmap.lessons",JSON.stringify({...lessons(),[g.id]:l}));show(l);
+ }catch{box.replaceChildren(el("p",{class:"hint",role:"alert"},"No lesson right now."),el("div",{class:"row"},btn("Try again",()=>teach(g,box,again))))}
+}
+function lesson_box(g){const box=el("div",{class:"lessonbox"});teach(g,box);return box}
 function today_card(){
  const box=$("#nudge");
  if(!state.goals.length){box.replaceChildren(el("p",{},"Start by choosing what you want more of."),btn("Choose my goals",()=>pick(),"primary"));return}
