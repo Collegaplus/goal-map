@@ -91,6 +91,12 @@ ul.over{list-style:none;padding:0;margin:0 0 10px}ul.over li{display:flex;gap:8p
 .example{background:#fffdf9;border:1px dashed #6b3f6b66;border-radius:12px;padding:10px 12px;user-select:text}
 .win{margin:2px 0;opacity:.75}
 textarea.answer{min-height:8em;resize:vertical;line-height:1.5;margin:6px 0 10px}
+main{padding-bottom:92px}
+body[data-tab=board] :is(#nudge,#extra,#me),body[data-tab=today] :is(#board,#me),body[data-tab=me] :is(#board,#nudge,#extra){display:none}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:7;display:flex;background:#fffdf9f7;box-shadow:0 -2px 12px #0002;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+#tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:12px;background:none;font-size:.85rem;padding:6px}
+#tabs button span{font-size:1.25rem}#tabs button[aria-current]{background:#f3e9f3;font-weight:700}
+.arranging #tabs{display:none}
 </style>
 </head>
 <body>
@@ -100,6 +106,8 @@ textarea.answer{min-height:8em;resize:vertical;line-height:1.5;margin:6px 0 10px
 <div id="tools" hidden></div>
 <section id="nudge" aria-live="polite"></section>
 <div id="extra"></div>
+<div id="me">
+<h2>Me</h2>
 <footer>
 <button id="pick">Choose goals</button>
 <button id="ai">Turn on AI</button>
@@ -107,8 +115,14 @@ textarea.answer{min-height:8em;resize:vertical;line-height:1.5;margin:6px 0 10px
 <button id="backup">Backup</button>
 </footer>
 <p class="hint" id="saved" role="status"></p>
-<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 25.</p>
+<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 26.</p>
+</div>
 </main>
+<nav id="tabs" aria-label="Sections">
+<button type="button" data-tab="board"><span aria-hidden="true">🖼️</span>My board</button>
+<button type="button" data-tab="today"><span aria-hidden="true">🧭</span>Today</button>
+<button type="button" data-tab="me"><span aria-hidden="true">🙂</span>Me</button>
+</nav>
 <dialog id="dlg"></dialog>
 <script>
 "use strict";
@@ -479,7 +493,7 @@ function today_card(){
  if(!state.goals.length){box.replaceChildren(el("p",{},"Start by choosing what you want more of."),btn("Choose my goals",()=>pick(),"primary"));return}
  const doneToday=state.goals.filter(g=>g.done.some(d=>d.day===today())).length,total=state.goals.filter(g=>!(g.pause>today())).length;
  const stars=state.goals.reduce((n,g)=>n+g.done.filter(d=>d.day>=monday()).length,0);
- box.replaceChildren(...[guide_box(),el("p",{},el("b",{},doneToday?"Nice. One step counts ✨":"Tap a picture to see its small step")),
+ box.replaceChildren(...[guide_box(),el("p",{},el("b",{},doneToday?"Nice. One step counts ✨":"Your progress today")),
   el("p",{class:"hint"},`${doneToday} done today · ⭐ ${stars} this week`),
   ...state.goals.filter(overdue).map(g=>btn(`📅 Time for an update: ${g.title}`,()=>{sheet=g.id;showGoal()})),
   el("div",{class:"bar","aria-hidden":"true"},el("i",{style:`width:${total?Math.min(100,100*doneToday/total):0}%`})),
@@ -823,6 +837,17 @@ async function suggest(only){
  }catch{aiProblem=getCode()?"No new ideas right now. These steps still count.":"Your code was not accepted. Tap “Turn on AI”."}
  asking=false;render();
 }
+function show(tab){
+ if(!["board","today","me"].includes(tab))tab="board";
+ if(arranging&&tab!=="board")arrange(false);
+ document.body.dataset.tab=tab;
+ for(const b of $("#tabs").children)b.dataset.tab===tab?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current");
+ // Pictures can only be placed while the board is on screen.
+ if(tab==="board")place();
+ scrollTo(0,0);
+}
+for(const b of $("#tabs").children)b.addEventListener("click",()=>show(b.dataset.tab));
+addEventListener("hashchange",()=>show(location.hash.slice(1)));
 $("#pick").addEventListener("click",()=>pick());
 $("#more").addEventListener("click",()=>pick());
 $("#ai").addEventListener("click",()=>aiSettings());
@@ -835,11 +860,12 @@ if(!framed&&"serviceWorker"in navigator&&location.protocol.startsWith("http")){
  // Switch to a new version as soon as it arrives, unless a screen is open.
  const had=!!navigator.serviceWorker.controller;let reloaded=false;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!reloaded&&!dlg.open){reloaded=true;location.reload()}});
+ navigator.serviceWorker.addEventListener("message",e=>{if(e.data==="today"&&!dlg.open)show("today")});
  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>document.addEventListener("visibilitychange",()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{});
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!dlg.open||dlg.dataset.view==="goal")){render();sync().then(()=>suggest()).then(guide).then(()=>newSide())}});
 addEventListener("online",()=>sync());
-render();nudgeCopy();sync().then(()=>suggest()).then(guide).then(()=>newSide());
+show(location.hash.slice(1));render();nudgeCopy();sync().then(()=>suggest()).then(guide).then(()=>newSide());
 </script>
 </body>
 </html>

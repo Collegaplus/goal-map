@@ -1,4 +1,4 @@
-const C="goalmap-v25",F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","title.woff2"];
+const C="goalmap-v26",F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","title.woff2"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:"reload"})))).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith("goalmap-")&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",e=>{if(e.request.method!=="GET"||new URL(e.request.url).origin!==location.origin)return;
@@ -14,4 +14,4 @@ self.addEventListener("push",e=>e.waitUntil((async()=>{
  try{const j=await(await(await caches.open("nudge-data")).match("jokes.json")).json();joke="\n😄 "+j[Math.floor(new Date(today+"T12:00").getTime()/864e5)%j.length]}catch{}
  await self.registration.showNotification(d.getHours()<12?"Good morning 🌱":"Your small step 🌱",{body:pick+joke,icon:"icon-192.png",badge:"icon-192.png",tag:"nudge"});
 })()));
-self.addEventListener("notificationclick",e=>{e.notification.close();e.waitUntil(self.clients.matchAll({type:"window"}).then(l=>l[0]?l[0].focus():self.clients.openWindow("./")))});
+self.addEventListener("notificationclick",e=>{e.notification.close();e.waitUntil(self.clients.matchAll({type:"window"}).then(l=>l[0]?l[0].focus().then(c=>c.postMessage("today")):self.clients.openWindow("./#today")))});
