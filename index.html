@@ -47,6 +47,8 @@ button.danger{border-color:#a2372f;color:#a2372f}
 #picks button{border-radius:12px;text-align:left;padding:10px;border-color:#cdbbc8;color:var(--ink)}
 #picks button[aria-pressed="true"]{background:var(--plum);border-color:var(--plum);color:#fff}
 #picks span{display:block;font-size:1.6rem}
+#picks em{display:block;font-size:.75rem;font-style:normal}
+.sticky{position:sticky;bottom:-18px;background:var(--card);padding:6px 0 18px;margin-bottom:-18px}
 #board{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .tile{position:relative;aspect-ratio:1;border:0;border-radius:10px;padding:0;overflow:hidden;background:var(--card);border-top:7px solid var(--c,var(--teal));box-shadow:0 3px 10px #0002;color:#fff;text-align:left}
 .tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -177,12 +179,12 @@ function showArea(){
  if(!goals.length){area=null;dlg.close();return}
  const top=dlg.dataset.view==="area"?dlg.scrollTop:0;
  open(el("h2",{},`${AREAS[area]} ${area}`),...goals.map(step_row),...status(),area==="Money"?sideBox:null,
-  el("div",{class:"row"},btn("+ Add a goal here",()=>edit(null,area)),btn("Close",close,"primary")));
+  el("div",{class:"row"},btn("+ Add a goal here",()=>pick(area)),btn("Close",close,"primary")));
  dlg.dataset.view="area";dlg.scrollTop=top;
 }
 function today_card(){
  const box=$("#nudge");
- if(!state.goals.length){box.replaceChildren(el("p",{},"Start by choosing what you want more of."),btn("Choose my goals",pick,"primary"));return}
+ if(!state.goals.length){box.replaceChildren(el("p",{},"Start by choosing what you want more of."),btn("Choose my goals",()=>pick(),"primary"));return}
  const doneToday=state.goals.filter(g=>g.done.some(d=>d.day===today())).length,total=state.goals.filter(g=>!(g.pause>today())).length;
  const stars=state.goals.reduce((n,g)=>n+g.done.filter(d=>d.day>=monday()).length,0);
  box.replaceChildren(...[el("p",{},el("b",{},doneToday?"Nice. One step counts ✨":"Open an area and pick one small step")),
@@ -303,17 +305,24 @@ $("#backup").addEventListener("click",()=>{
 const API="https://n8n.collegaplus.nl/webhook/goalmap-guide",CODE="goalmap.code";
 const getCode=()=>{try{return localStorage.getItem(CODE)||""}catch{return""}};
 const setCode=v=>{try{v?localStorage.setItem(CODE,v):localStorage.removeItem(CODE)}catch{}};
-function pick(){
- const chosen=new Set(state.goals.map(g=>g.key).filter(Boolean));
- const grid=el("div",{id:"picks"},...COMMON.map(c=>{const b=el("button",{type:"button","aria-pressed":String(chosen.has(c.key)),onclick:()=>{const on=!chosen.has(c.key);on?chosen.add(c.key):chosen.delete(c.key);b.setAttribute("aria-pressed",String(on))}},el("span",{"aria-hidden":"true"},c.icon),c.title);return b}));
- open(el("h2",{},"What do you want more of?"),el("p",{class:"hint"},"Tap a few. Three to six is plenty."),grid,
-  el("div",{class:"row"},btn("Done",()=>{
-   const before=JSON.stringify(state);
-   // Unticking removes a preset goal only if it has no history or personal content.
-   state.goals=state.goals.filter(g=>!preset(g)||chosen.has(g.key)||g.done.length||g.photo||g.why||g.finish);
-   for(const c of COMMON)if(chosen.has(c.key)&&!state.goals.some(g=>g.key===c.key))state.goals.push({id:"g-"+c.key,key:c.key,area:c.area,title:c.title,step:c.step,why:"",finish:"",photo:"",done:[],own:false,stepDay:"",focus:"",minutes:10,tip:""});
-   if(!save()){state=JSON.parse(before);render();return}
-   tried="";close();render();suggest().then(()=>newSide())},"primary"),btn("Cancel",close)));
+// A tap adds or removes a goal straight away, so nothing depends on finding a button further down.
+function pick(inArea){
+ const only=typeof inArea==="string"?inArea:"";
+ const note=el("p",{class:"hint",role:"status"});
+ const grid=el("div",{id:"picks"},...COMMON.filter(c=>!only||c.area===only).map(c=>{
+  const mine=()=>state.goals.find(g=>g.key===c.key);
+  const mark=el("em",{},"");
+  const b=el("button",{type:"button",onclick:()=>{
+   const before=JSON.stringify(state),g=mine();
+   if(!g)state.goals.push({id:"g-"+c.key,key:c.key,area:c.area,title:c.title,step:c.step,why:"",finish:"",photo:"",done:[],own:false,stepDay:"",focus:"",minutes:10,tip:""});
+   else if(g.done.length||g.photo||g.why||g.finish){note.textContent=`“${c.title}” is on your map and has your notes or history. To remove it, open the goal and tap Edit, then Delete.`;return}
+   else state.goals=state.goals.filter(x=>x!==g);
+   if(!save())state=JSON.parse(before);else{tried="";note.textContent=mine()?`Added “${c.title}” to ${c.area}.`:`Removed “${c.title}”.`}
+   paint();render()}},el("span",{"aria-hidden":"true"},c.icon),c.title,mark);
+  const paint=()=>{const on=!!mine();b.setAttribute("aria-pressed",String(on));mark.textContent=on?"✓ On your map":""};
+  paint();return b}));
+ open(el("h2",{},only?`Add to ${only}`:"What do you want more of?"),el("p",{class:"hint"},"Tap to add. Tap again to remove."),grid,
+  el("div",{class:"sticky"},note,el("div",{class:"row"},btn("Done",()=>{close();suggest().then(()=>newSide())},"primary"),only?btn("Write my own",()=>edit(null,only)):null)));
 }
 async function send(body,code){
  return fetch(API,{method:"POST",headers:{"Content-Type":"application/json","X-Goalmap-Code":code},signal:AbortSignal.timeout(70000),body:JSON.stringify(body)});
@@ -363,7 +372,7 @@ async function suggest(only){
  }catch{aiProblem=getCode()?"No new ideas right now. These steps still count.":"Your code was not accepted. Tap “Turn on AI”."}
  asking=false;render();
 }
-$("#pick").addEventListener("click",pick);
+$("#pick").addEventListener("click",()=>pick());
 $("#ai").addEventListener("click",()=>aiSettings());
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
 let prompt_;
