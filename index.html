@@ -89,6 +89,7 @@ ul.over{list-style:none;padding:0;margin:0 0 10px}ul.over li{display:flex;gap:8p
 .guide{border-bottom:1px dashed #6b3f6b55;margin-bottom:12px;padding-bottom:12px}.guide h3{margin:0 0 6px}.joke{font-style:italic;margin-bottom:6px}
 .lessonbox{background:#f3e9f3;border-radius:14px;padding:4px 14px;margin:10px 0}.lesson{white-space:pre-line;line-height:1.55}
 .example{background:#fffdf9;border:1px dashed #6b3f6b66;border-radius:12px;padding:10px 12px;user-select:text}
+.win{margin:2px 0;opacity:.75}
 </style>
 </head>
 <body>
@@ -105,7 +106,7 @@ ul.over{list-style:none;padding:0;margin:0 0 10px}ul.over li{display:flex;gap:8p
 <button id="backup">Backup</button>
 </footer>
 <p class="hint" id="saved" role="status"></p>
-<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 22.</p>
+<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 23.</p>
 </main>
 <dialog id="dlg"></dialog>
 <script>
@@ -410,12 +411,17 @@ async function guide(){
 }
 // Without AI, or until it answers, the app still picks a goal by itself.
 function guide_box(){
- const saved=readGuide(),list=awake(),g=list.find(x=>x.id===saved?.id)||list[dayNo()%(list.length||1)];
- const did=g?.done.find(d=>d.day===today()),pupil=list.find(learns);
+ const saved=readGuide(),list=awake(),finished=x=>x.done.some(d=>d.day===today());
+ const focus=list.find(x=>x.id===saved?.id)||list[dayNo()%(list.length||1)];
+ // Once the focus goal has something done, the guide moves on by itself.
+ const moved=!!focus&&finished(focus),g=moved?list.find(x=>!finished(x)):focus,pupil=list.find(learns);
+ const wins=state.goals.flatMap(x=>x.done.filter(d=>d.day===today()).map(d=>d.text));
+ const message=!g?(wins.length?"That's all for today. Enjoy the rest of it 🌟":""):moved?`Nice, that one is done. Next, if you like: “${g.title}”.`:saved&&saved.id===g.id?saved.message:`Today, give a little attention to “${g.title}”. Small is enough.`;
  return el("div",{class:"guide"},el("h3",{},"🧭 Your guide for today"),
-  g?el("p",{},saved&&saved.id===g.id?saved.message:`Today, give a little attention to “${g.title}”. Small is enough.`):null,
-  g&&(did||g.step)?el("p",{},el("b",{},did?`✅ ${did.text}`:`👉 ${g.step}`)):null,
-  g?el("div",{class:"row"},!did&&g.step?btn("✓ Done",()=>finishStep(g),"primary"):null,btn("Open goal",()=>{sheet=g.id;showGoal()})):null,
+  ...wins.slice(0,4).map(t=>el("p",{class:"win"},"✅ "+t)),
+  message?el("p",{},message):null,
+  g?.step?el("p",{},el("b",{},`👉 ${g.step}`)):null,
+  g?el("div",{class:"row"},g.step?btn("✓ Done",()=>finishStep(g),"primary"):null,btn("Open goal",()=>{sheet=g.id;showGoal()})):null,
   pupil?el("div",{class:"row"},btn("📖 Today's lesson",()=>{sheet=pupil.id;showGoal()})):null,
   el("p",{class:"joke"},"😄 "+JOKES[(dayNo()+extraJoke)%JOKES.length]),
   el("div",{class:"row"},btn("Another one",()=>{extraJoke++;today_card()})));
@@ -430,6 +436,7 @@ async function teach(g,box,again){
    el("div",{class:"row"},btn("Copy the example",e=>navigator.clipboard.writeText(l.example).then(()=>e.target.textContent="Copied ✓",()=>e.target.textContent="Press and hold the text to copy")))]:[]),
   l.try_it?el("p",{},el("b",{},"Try it: "),l.try_it):null,
   el("p",{class:"hint"},"Written by AI, so check anything you act on. ",l.search?el("a",{href:"https://www.google.com/search?q="+encodeURIComponent(l.search),target:"_blank",rel:"noopener"},"Read more"):null),
+  g.done.some(d=>d.day===today()&&d.text==="Lesson: "+l.title)?el("p",{},el("b",{},"✅ Lesson done")):el("div",{class:"row"},btn("✓ I've done this lesson",()=>{g.done.unshift({text:"Lesson: "+l.title,day:today()});save();render();cheer()},"primary")),
   el("div",{class:"row"},btn("Teach me the next one",()=>teach(g,box,true))))};
  const all=lessons(),had=all[g.id];
  if(had&&had.day===today()&&!again)return show(had);
