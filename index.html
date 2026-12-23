@@ -93,7 +93,7 @@ footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
 <button id="remind">Daily reminder</button>
 <button id="backup">Backup</button>
 </footer>
-<p class="hint">Your map is stored on this device. With AI on, your goals, recent steps and side hustle notes are sent to your server and to the AI provider. Pictures are never sent.</p>
+<p class="hint">Your map is stored on this device. With AI on, your goals, recent steps and side hustle notes are sent to your server and to the AI provider. Pictures are never sent. Version 13.</p>
 </main>
 <dialog id="dlg"></dialog>
 <script>
@@ -465,7 +465,12 @@ let prompt_;
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt_=e;$("#install").hidden=false});
 if(!framed&&!standalone&&/iphone|ipad|ipod/i.test(navigator.userAgent))$("#install").hidden=false;
 $("#install").addEventListener("click",async()=>{if(prompt_){prompt_.prompt();await prompt_.userChoice;prompt_=null;$("#install").hidden=true}else alertBox("In Safari, tap the Share button and then “Add to Home Screen”.")});
-if(!framed&&"serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+if(!framed&&"serviceWorker"in navigator&&location.protocol.startsWith("http")){
+ // Switch to a new version as soon as it arrives, unless a screen is open.
+ const had=!!navigator.serviceWorker.controller;let reloaded=false;
+ navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!reloaded&&!dlg.open){reloaded=true;location.reload()}});
+ navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>document.addEventListener("visibilitychange",()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{});
+}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!dlg.open||dlg.dataset.view==="goal")){render();suggest().then(()=>newSide())}});
 render();suggest().then(()=>newSide());
 </script>
