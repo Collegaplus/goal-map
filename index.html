@@ -86,6 +86,7 @@ footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
 .tabs{display:flex;gap:6px;margin:0 0 10px}.tabs button{flex:1;padding-left:4px;padding-right:4px}
 .goalname{border:0;background:none;padding:6px 0;font-weight:700;text-align:left;color:var(--ink)}
 ul.over{list-style:none;padding:0;margin:0 0 10px}ul.over li{display:flex;gap:8px;padding:3px 0}ul.over small{color:var(--soft)}
+.guide{border-bottom:1px dashed #6b3f6b55;margin-bottom:12px;padding-bottom:12px}.guide h3{margin:0 0 6px}.joke{font-style:italic;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -102,7 +103,7 @@ ul.over{list-style:none;padding:0;margin:0 0 10px}ul.over li{display:flex;gap:8p
 <button id="backup">Backup</button>
 </footer>
 <p class="hint" id="saved" role="status"></p>
-<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 19.</p>
+<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 20.</p>
 </main>
 <dialog id="dlg"></dialog>
 <script>
@@ -359,12 +360,69 @@ function overview(period="Day"){
   el("div",{class:"row"},btn("Back to my map",()=>{sheet=null;dlg.close()},"primary")));
  dlg.dataset.view="overview";
 }
+// Given by the app, so no input is needed. Light and safe on purpose.
+const JOKES=["I told my to-do list a joke. It didn't laugh, it just got longer.",
+"Why did the scarecrow get promoted? It was outstanding in its field.",
+"I'm reading a book about anti-gravity. It's impossible to put down.",
+"Why don't eggs tell jokes? They'd crack each other up.",
+"Parallel lines have so much in common. Shame they'll never meet.",
+"Why did the bicycle fall over? It was two tired.",
+"I used to hate facial hair, but then it grew on me.",
+"What do you call a bear with no teeth? A gummy bear.",
+"Why did the math book look sad? It had too many problems.",
+"I would tell you a construction joke, but I'm still working on it.",
+"What do clouds wear under their shorts? Thunderpants.",
+"Why can't your nose be 12 inches long? Then it would be a foot.",
+"My houseplant and I have a deal: I forget, it forgives. Mostly.",
+"Why did the computer go to the doctor? It had a virus. And drama.",
+"What did one wall say to the other? I'll meet you at the corner.",
+"I started a band called 999 Megabytes. We still haven't got a gig.",
+"Why do bees have sticky hair? They use honeycombs.",
+"What did the ocean say to the beach? Nothing, it just waved.",
+"I asked the librarian for a book on patience. She said: you'll have to wait.",
+"Why was the broom late? It swept in.",
+"Monday called. I let it go to voicemail.",
+"What's orange and sounds like a parrot? A carrot.",
+"I'm on a seafood diet for jokes: I see one, I share it.",
+"Why did the coffee file a report? It got mugged.",
+"Socks in a washing machine go in as a couple and come out single.",
+"What do you call a sleeping dinosaur? A dino-snore.",
+"Autocorrect and I have been through a lot. Mostly ducks.",
+"Why did the picture go to jail? It was framed.",
+"A goal walked into a calendar and got a date.",
+"Why don't mountains get cold? They wear snow caps.",
+"I tried to organise a hide and seek contest, but good players are hard to find."];
+const dayNo=()=>Math.floor(new Date(today()+"T12:00").getTime()/864e5);
+let extraJoke=0,guiding=false,guideTried="";
+const readGuide=()=>{try{const v=JSON.parse(localStorage.getItem("goalmap.guide"));return v&&v.day===today()?v:null}catch{return null}};
+const awake=()=>state.goals.filter(g=>!(g.pause>today()));
+async function guide(){
+ if(framed||!getCode()||guiding||guideTried===today()||readGuide())return;
+ const list=awake().slice(0,8);if(!list.length)return;
+ guiding=true;guideTried=today();
+ try{const a=await ask({kind:"guide",today:today(),goals:list.map(g=>({...payload(g),step:g.step}))});
+  const g=list[a?.n];if(!g||!str(a.message))throw new Error();
+  localStorage.setItem("goalmap.guide",JSON.stringify({day:today(),id:g.id,message:a.message.slice(0,400)}));today_card()}
+ catch{}
+ guiding=false;
+}
+// Without AI, or until it answers, the app still picks a goal by itself.
+function guide_box(){
+ const saved=readGuide(),list=awake(),g=list.find(x=>x.id===saved?.id)||list[dayNo()%(list.length||1)];
+ const did=g?.done.find(d=>d.day===today());
+ return el("div",{class:"guide"},el("h3",{},"🧭 Your guide for today"),
+  g?el("p",{},saved&&saved.id===g.id?saved.message:`Today, give a little attention to “${g.title}”. Small is enough.`):null,
+  g&&(did||g.step)?el("p",{},el("b",{},did?`✅ ${did.text}`:`👉 ${g.step}`)):null,
+  g?el("div",{class:"row"},!did&&g.step?btn("✓ Done",()=>finishStep(g),"primary"):null,btn("Open goal",()=>{sheet=g.id;showGoal()})):null,
+  el("p",{class:"joke"},"😄 "+JOKES[(dayNo()+extraJoke)%JOKES.length]),
+  el("div",{class:"row"},btn("Another one",()=>{extraJoke++;today_card()})));
+}
 function today_card(){
  const box=$("#nudge");
  if(!state.goals.length){box.replaceChildren(el("p",{},"Start by choosing what you want more of."),btn("Choose my goals",()=>pick(),"primary"));return}
  const doneToday=state.goals.filter(g=>g.done.some(d=>d.day===today())).length,total=state.goals.filter(g=>!(g.pause>today())).length;
  const stars=state.goals.reduce((n,g)=>n+g.done.filter(d=>d.day>=monday()).length,0);
- box.replaceChildren(...[el("p",{},el("b",{},doneToday?"Nice. One step counts ✨":"Tap a picture to see its small step")),
+ box.replaceChildren(...[guide_box(),el("p",{},el("b",{},doneToday?"Nice. One step counts ✨":"Tap a picture to see its small step")),
   el("p",{class:"hint"},`${doneToday} done today · ⭐ ${stars} this week`),
   ...state.goals.filter(overdue).map(g=>btn(`📅 Time for an update: ${g.title}`,()=>{sheet=g.id;showGoal()})),
   el("div",{class:"bar","aria-hidden":"true"},el("i",{style:`width:${total?Math.min(100,100*doneToday/total):0}%`})),
@@ -527,7 +585,7 @@ const NUDGE_API="https://n8n.collegaplus.nl/webhook/goalmap-nudge";
 function nudgeCopy(){
  if(!("caches"in window))return;
  const list=state.goals.map(g=>({step:g.step,pause:g.pause,done:g.done[0]?.day||""}));
- caches.open("nudge-data").then(c=>c.put("nudge.json",new Response(JSON.stringify(list)))).catch(()=>{});
+ caches.open("nudge-data").then(c=>Promise.all([c.put("nudge.json",new Response(JSON.stringify(list))),c.put("jokes.json",new Response(JSON.stringify(JOKES)))])).catch(()=>{});
 }
 async function nudge(body){
  const res=await fetch(NUDGE_API,{method:"POST",headers:{"Content-Type":"application/json","X-Goalmap-Code":getCode()},signal:AbortSignal.timeout(30000),body:JSON.stringify(body)});
@@ -657,7 +715,7 @@ function pick(inArea){
   paint();return b}));
  open(el("h2",{},only?`Add to ${only}`:"What do you want more of?"),el("p",{class:"hint"},"Tap to add. Tap again to remove."),
   el("div",{class:"row"},btn("✍️ Paste or speak my plan",()=>paste_plan(),"primary")),grid,
-  el("div",{class:"sticky"},note,el("div",{class:"row"},btn("Done",()=>{close();suggest().then(()=>newSide())},"primary"),only?btn("Write my own",()=>edit(null,only)):null)));
+  el("div",{class:"sticky"},note,el("div",{class:"row"},btn("Done",()=>{close();suggest().then(guide).then(()=>newSide())},"primary"),only?btn("Write my own",()=>edit(null,only)):null)));
 }
 async function send(body,code){
  return fetch(API,{method:"POST",headers:{"Content-Type":"application/json","X-Goalmap-Code":code},signal:AbortSignal.timeout(70000),body:JSON.stringify(body)});
@@ -680,7 +738,7 @@ function aiSettings(problem=""){
   try{const res=await send({kind:"check"},code);
    if(res.status===401||res.status===403)note.textContent="That code is not accepted. Check for a missing character.";
    else if(!res.ok||(await res.json()).ok!==true)note.textContent="Your server answered, but the AI did not. Try again in a minute.";
-   else{setCode(code);tried="";sideTried="";aiProblem="";render();note.textContent="✅ Connected. You can close this.";sync().then(()=>suggest()).then(()=>newSide())}
+   else{setCode(code);tried="";sideTried="";aiProblem="";render();note.textContent="✅ Connected. You can close this.";sync().then(()=>suggest()).then(guide).then(()=>newSide())}
   }catch{note.textContent="Could not reach your server. Check your internet and try again."}
   check.disabled=false},"primary");
  open(el("h2",{},"AI suggestions"),el("p",{class:"hint"},getCode()?"A code is saved on this device.":"Enter your access code once. It stays on this device."),
@@ -721,9 +779,9 @@ if(!framed&&"serviceWorker"in navigator&&location.protocol.startsWith("http")){
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!reloaded&&!dlg.open){reloaded=true;location.reload()}});
  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>document.addEventListener("visibilitychange",()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{});
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!dlg.open||dlg.dataset.view==="goal")){render();sync().then(()=>suggest()).then(()=>newSide())}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!dlg.open||dlg.dataset.view==="goal")){render();sync().then(()=>suggest()).then(guide).then(()=>newSide())}});
 addEventListener("online",()=>sync());
-render();nudgeCopy();sync().then(()=>suggest()).then(()=>newSide());
+render();nudgeCopy();sync().then(()=>suggest()).then(guide).then(()=>newSide());
 </script>
 </body>
 </html>
