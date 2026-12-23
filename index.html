@@ -78,6 +78,10 @@ label{display:block;margin:10px 0 2px;font-weight:600;font-size:.9rem}
 input,select,textarea{font:inherit;width:100%;padding:9px;border:1px solid #cdbbc8;border-radius:8px;background:#fff;color:var(--ink)}
 .hint{color:var(--soft);font-size:.85rem;margin:4px 0}
 footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
+.mile{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;align-items:center}
+.mile input:first-child{flex:1 1 100%}.mile input[type=date]{flex:1}
+.check input{width:auto;flex:none}ul.miles{list-style:none;padding:0}.keep{white-space:pre-wrap}.due{background:#f6e3ea;border-radius:12px;padding:10px 12px}
+#nudge button{max-width:100%}
 </style>
 </head>
 <body>
@@ -94,7 +98,7 @@ footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
 <button id="backup">Backup</button>
 </footer>
 <p class="hint" id="saved" role="status"></p>
-<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 14.</p>
+<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 15.</p>
 </main>
 <dialog id="dlg"></dialog>
 <script>
@@ -132,7 +136,8 @@ const str=v=>typeof v==="string"?v:"";
 const cleanIdea=i=>i&&str(i.title)?{title:str(i.title),why:str(i.why),steps:Array.isArray(i.steps)?i.steps.map(str).filter(Boolean).slice(0,4):[],cost:str(i.cost)}:null;
 const cleanSide=v=>({about:str(v?.about),week:str(v?.week),chosen:v?.chosen===true,result:str(v?.result),idea:cleanIdea(v?.idea),past:Array.isArray(v?.past)?v.past.filter(x=>x&&str(x.title)).slice(0,20).map(x=>({title:str(x.title),result:str(x.result)})):[]});
 const cleanLayout=l=>{if(!l||typeof l!=="object")return null;const out={};for(const[k,v]of Object.entries(l))if(v&&[v.x,v.y,v.w].every(Number.isFinite))out[k]={x:v.x,y:v.y,w:v.w,z:Number.isFinite(v.z)?v.z:1};return out};
-function clean(d){if(!d||!Array.isArray(d.goals))throw new Error("Not a Goal Map backup");return{layout:cleanLayout(d.layout),words:str(d.words),hidden:str(d.hidden),side:cleanSide(d.side),goals:d.goals.map((g,i)=>({id:str(g.id)||"g"+i+Date.now(),area:Object.hasOwn(AREAS,g.area)?g.area:"Other",title:str(g.title),step:str(g.step),key:str(g.key),stepDay:str(g.stepDay),own:g.own===true,pause:str(g.pause),focus:str(g.focus),word:str(g.word),more:Array.isArray(g.more)?g.more.filter(u=>/^data:image\/(jpeg|png|webp);base64,/.test(str(u))).slice(0,3):[],minutes:[2,10,30].includes(g.minutes)?g.minutes:10,tip:str(g.tip),why:str(g.why),finish:str(g.finish),photo:/^data:image\/(jpeg|png|webp);base64,/.test(str(g.photo))?g.photo:"",done:Array.isArray(g.done)?g.done.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,day:str(x.day)})):[]}))}}
+const cleanMilestones=l=>Array.isArray(l)?l.filter(m=>m&&str(m.text).trim()).slice(0,12).map(m=>({text:str(m.text).slice(0,160),date:/^\d{4}-\d{2}-\d{2}$/.test(str(m.date))?m.date:"",done:m.done===true})):[];
+function clean(d){if(!d||!Array.isArray(d.goals))throw new Error("Not a Goal Map backup");return{layout:cleanLayout(d.layout),words:str(d.words),hidden:str(d.hidden),side:cleanSide(d.side),goals:d.goals.map((g,i)=>({id:str(g.id)||"g"+i+Date.now(),area:Object.hasOwn(AREAS,g.area)?g.area:"Other",title:str(g.title),step:str(g.step),key:str(g.key),stepDay:str(g.stepDay),own:g.own===true,pause:str(g.pause),focus:str(g.focus),word:str(g.word),more:Array.isArray(g.more)?g.more.filter(u=>/^data:image\/(jpeg|png|webp);base64,/.test(str(u))).slice(0,3):[],minutes:[2,10,30].includes(g.minutes)?g.minutes:10,tip:str(g.tip),why:str(g.why),finish:str(g.finish),photo:/^data:image\/(jpeg|png|webp);base64,/.test(str(g.photo))?g.photo:"",done:Array.isArray(g.done)?g.done.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,day:str(x.day)})):[],milestones:cleanMilestones(g.milestones),notes:str(g.notes),queue:Array.isArray(g.queue)?g.queue.map(str).filter(Boolean).slice(0,3):[]}))}}
 let state;try{const raw=localStorage.getItem(KEY);state=raw?clean(JSON.parse(raw)):starter()}catch{state=starter()}
 state.goals=state.goals.filter(g=>!untouched(g));
 // Once: drop today's suggested steps so that improved suggestions replace them.
@@ -214,11 +219,93 @@ function showGoal(){
  const sec=(h,t)=>t?el("p",{},el("b",{},h+": "),t):null;
  open(el("h2",{},`${preset(g)?.icon||AREAS[g.area]} ${g.title}`),gallery,
   pics.length<4?el("label",{for:"add"},pics.length?"Add another picture":"Add your picture"):null,pics.length<4?file:null,note,
-  step_row(g),...status(),sec("Why it matters",g.why),sec("Done looks like",g.finish),
+  step_row(g),...status(),...plan_block(g),sec("Why it matters",g.why),sec("Done looks like",g.finish),
+  g.notes?el("details",{},el("summary",{},"🔒 Private notes"),el("p",{class:"keep"},g.notes)):null,
   g.done.length?el("p",{class:"hint"},`Small steps taken: ${g.done.length}`):null,
   g.area==="Money"?sideBox:null,
   el("div",{class:"row"},btn("Edit plan",()=>edit(g)),btn("Back to my map",close,"primary")));
  dlg.dataset.view="goal";dlg.scrollTop=top;
+}
+const nice=d=>d?new Date(d+"T12:00").toLocaleDateString([],{day:"numeric",month:"short",year:"numeric"}):"";
+const overdue=g=>(g.milestones||[]).find(m=>!m.done&&m.date&&m.date<today());
+function plan_block(g){
+ const list=g.milestones||[],next=list.find(m=>!m.done),late=overdue(g);
+ return[
+  late?el("p",{class:"due"},`📅 “${late.text}” was planned for ${nice(late.date)}. How did it go?`):null,
+  list.length?el("p",{},el("b",{},next?"Next milestone: ":"All milestones reached 🎉"),next?next.text+(next.date?` (${nice(next.date)})`:""):""):null,
+  list.length?el("details",{},el("summary",{},`All milestones (${list.filter(m=>m.done).length} of ${list.length} done)`),
+   el("ul",{class:"miles"},...list.map(m=>el("li",{},el("label",{class:"check"},el("input",{type:"checkbox",checked:m.done,onchange:()=>{m.done=!m.done;save();render()}}),m.text+(m.date?` · ${nice(m.date)}`:"")))))):null,
+  el("div",{class:"row"},btn("Update progress",()=>update(g),late?"primary":""))].filter(Boolean);
+}
+const field=(id,label,node)=>{node.id=id;return[el("label",{for:id},label),node]};
+const aiReady=()=>{if(framed){alertBox("AI works in the online app, not in this preview.");return false}if(!getCode()){aiSettings("Turn on AI first, then try again.");return false}return true};
+function paste_plan(text=""){
+ if(!aiReady())return;
+ const box=el("textarea",{rows:9,maxlength:8000,placeholder:"Paste your plan or notes, in any language. To speak it, tap the microphone on your keyboard."});box.value=text;
+ const english=el("input",{type:"checkbox"}),note=el("p",{class:"hint",role:"status"});
+ const go=btn("Make my goal",async()=>{
+  const t=box.value.trim();if(t.length<10){note.textContent="Write a few words about the goal first.";return}
+  go.disabled=true;note.textContent="Reading your plan…";
+  try{const a=await ask({kind:"plan",text:t,english:english.checked,today:today()});if(!str(a.goal?.title))throw new Error();
+   if(dlg.open&&box.isConnected)review(a.goal,t)}
+  catch{note.textContent=getCode()?"That did not work. Your text is still here, so try again.":"Your code was not accepted. Turn on AI again."}
+  go.disabled=false},"primary");
+ open(el("h2",{},"Make a goal from my plan"),...field("plan","Your plan",box),
+  el("p",{class:"hint"},"Everything in this box is sent to the AI. Leave out health details and names you do not want sent. You can add private notes on the next screen."),
+  el("label",{class:"check"},english,"Write the goal in English"),note,el("div",{class:"row"},go,btn("Cancel",close)));
+}
+function review(a,text){
+ const title=el("input",{value:str(a.title),maxlength:80});
+ const area=el("select",{},...Object.keys(AREAS).map(x=>el("option",{selected:x===a.area},x)));
+ const why=el("textarea",{rows:3});why.value=str(a.why);
+ const fin=el("textarea",{rows:3});fin.value=str(a.finish);
+ const step=el("input",{value:str(a.step),maxlength:140}),notes=el("textarea",{rows:3,maxlength:4000,placeholder:"Only for you. Never sent to the AI."}),note=el("p",{class:"hint",role:"alert"});
+ const rows=el("div",{class:"miles"});
+ const row=m=>{const t=el("input",{value:str(m.text),maxlength:160,"aria-label":"Milestone"}),d=el("input",{type:"date",value:str(m.date),"aria-label":"Date"});
+  const r=el("div",{class:"mile"},t,d,el("button",{type:"button","aria-label":"Remove milestone",onclick:()=>r.remove()},"✕"));rows.append(r)};
+ (a.milestones||[]).forEach(row);
+ open(el("h2",{},"Check your goal"),el("p",{class:"hint"},"Change anything. Nothing is added until you save."),
+  ...field("r-title","Goal",title),...field("r-area","Area",area),...field("r-why","Why it matters",why),...field("r-fin","Done looks like",fin),
+  el("p",{},el("b",{},"Milestones")),rows,btn("+ Milestone",()=>row({})),
+  ...field("r-step","First small step",step),...field("r-notes","🔒 Private notes",notes),note,
+  el("div",{class:"row"},btn("Save goal",()=>{
+   if(!title.value.trim()){note.textContent="Give the goal a name first.";return}
+   const before=JSON.stringify(state),id="g"+Date.now(),s1=step.value.trim();
+   state.goals.push({id,key:"",area:area.value,title:title.value.trim(),why:why.value.trim(),finish:fin.value.trim(),step:s1,own:s1!=="",stepDay:s1?today():"",tip:"",photo:"",done:[],focus:"",minutes:10,queue:[],notes:notes.value.trim(),
+    milestones:cleanMilestones([...rows.children].map(r=>{const[t,d]=r.querySelectorAll("input");return{text:t.value.trim(),date:d.value}}))});
+   if(save()){sheet=id;render();showGoal()}else state=JSON.parse(before)},"primary"),
+   btn("Back to my text",()=>paste_plan(text)),btn("Cancel",close)));
+}
+function update(g){
+ if(!aiReady())return;
+ const box=el("textarea",{rows:4,maxlength:2000,placeholder:"What happened? What changed?"}),note=el("p",{class:"hint",role:"status"});
+ const go=btn("Plan my next steps",async()=>{
+  const t=box.value.trim();if(!t){note.textContent="Write one line about what happened.";return}
+  go.disabled=true;note.textContent="Thinking…";
+  try{const a=await ask({kind:"progress",today:today(),update:t,goal:{title:g.title,why:g.why,finish:g.finish,milestones:g.milestones||[],recent:g.done.slice(0,8).map(d=>d.text)}});
+   if(!Array.isArray(a.steps))throw new Error();if(dlg.open&&box.isConnected)proposal(g.id,t,a)}
+  catch{note.textContent=getCode()?"That did not work. Your text is still here, so try again.":"Your code was not accepted. Turn on AI again."}
+  go.disabled=false},"primary");
+ open(el("h2",{},"Update: "+g.title),...field("up","My update",box),el("p",{class:"hint"},"Your update, this goal and its milestones go to the AI. Private notes do not."),note,el("div",{class:"row"},go,btn("Cancel",close)));
+}
+function proposal(id,text,a){
+ const g=state.goals.find(x=>x.id===id);if(!g)return close();
+ const list=g.milestones||[],picks=[];
+ const pick_=(label,apply)=>{const c=el("input",{type:"checkbox",checked:true});picks.push([c,apply]);return el("label",{class:"check"},c,label)};
+ const items=[
+  ...(a.done||[]).filter(n=>list[n]&&!list[n].done).map(n=>pick_("Tick off: "+list[n].text,x=>x.milestones[n].done=true)),
+  ...(a.changes||[]).filter(c=>list[c.n]&&str(c.text)&&(c.text!==list[c.n].text||str(c.date)!==list[c.n].date)).map(c=>pick_(`Change “${list[c.n].text}” to: ${c.text}${c.date?` · ${nice(c.date)}`:""}`,x=>Object.assign(x.milestones[c.n],{text:c.text,date:c.date}))),
+  ...(a.add||[]).filter(m=>str(m.text)).map(m=>pick_(`Add: ${m.text}${m.date?` · ${nice(m.date)}`:""}`,x=>x.milestones.push({text:m.text,date:m.date,done:false})))];
+ const steps=(a.steps||[]).map(str).filter(Boolean).slice(0,3),use=steps.length?el("input",{type:"checkbox",checked:true}):null;
+ open(el("h2",{},"Suggested changes"),el("p",{},str(a.note)),...items,
+  steps.length?el("label",{class:"check"},use,"Use these next steps, one at a time:"):null,el("ol",{},...steps.map(x=>el("li",{},x))),
+  el("div",{class:"row"},btn("Accept",()=>{
+   const before=JSON.stringify(state),x=state.goals.find(y=>y.id===id);x.milestones=x.milestones||[];
+   for(const[c,apply]of picks)if(c.checked)apply(x);
+   x.milestones=cleanMilestones(x.milestones.sort((p,q)=>(p.date||"9999").localeCompare(q.date||"9999")));
+   if(use?.checked){x.step=steps[0].slice(0,140);x.tip="";x.own=true;x.stepDay=today();x.queue=steps.slice(1);x.pause=""}
+   if(save()){render();close();cheer()}else state=JSON.parse(before)},"primary"),
+   btn("Change my update",()=>{update(g);$("#up").value=text}),btn("Cancel",close)));
 }
 function today_card(){
  const box=$("#nudge");
@@ -227,6 +314,7 @@ function today_card(){
  const stars=state.goals.reduce((n,g)=>n+g.done.filter(d=>d.day>=monday()).length,0);
  box.replaceChildren(...[el("p",{},el("b",{},doneToday?"Nice. One step counts ✨":"Tap a picture to see its small step")),
   el("p",{class:"hint"},`${doneToday} done today · ⭐ ${stars} this week`),
+  ...state.goals.filter(overdue).map(g=>btn(`📅 Time for an update: ${g.title}`,()=>{sheet=g.id;showGoal()})),
   el("div",{class:"bar","aria-hidden":"true"},el("i",{style:`width:${total?Math.min(100,100*doneToday/total):0}%`})),
   ...status(),
   !getCode()&&!framed?el("div",{class:"row"},btn("Turn on AI suggestions",()=>aiSettings())):null].filter(Boolean));
@@ -288,7 +376,9 @@ function pause(g){
  open(el("h2",{},"Pause this goal"),el("p",{},g.title),el("div",{class:"row"},btn("Not today",set(1),"primary"),btn("1 week",set(7)),btn("2 weeks",set(14)),btn("Cancel",close)));
 }
 function finishStep(g){
- g.done.unshift({text:g.step,day:today()});g.step="";g.tip="";g.own=false;save();render();cheer();
+ g.done.unshift({text:g.step,day:today()});g.step="";g.tip="";g.own=false;
+ if(g.queue?.length){g.step=g.queue.shift();g.own=true;g.stepDay=today()}
+ save();render();cheer();
 }
 function shrink(file){return new Promise((ok,no)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{const s=Math.min(1,700/Math.max(img.width,img.height)),c=el("canvas",{width:Math.round(img.width*s),height:Math.round(img.height*s)});c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL("image/jpeg",.78))};img.onerror=()=>{URL.revokeObjectURL(url);no()};img.src=url})}
 function edit(g,inArea){
@@ -476,7 +566,8 @@ function pick(inArea){
    paint();render()}},el("span",{"aria-hidden":"true"},c.icon),c.title,mark);
   const paint=()=>{const on=!!mine();b.setAttribute("aria-pressed",String(on));mark.textContent=on?"✓ On your map":""};
   paint();return b}));
- open(el("h2",{},only?`Add to ${only}`:"What do you want more of?"),el("p",{class:"hint"},"Tap to add. Tap again to remove."),grid,
+ open(el("h2",{},only?`Add to ${only}`:"What do you want more of?"),el("p",{class:"hint"},"Tap to add. Tap again to remove."),
+  el("div",{class:"row"},btn("✍️ Paste or speak my plan",()=>paste_plan(),"primary")),grid,
   el("div",{class:"sticky"},note,el("div",{class:"row"},btn("Done",()=>{close();suggest().then(()=>newSide())},"primary"),only?btn("Write my own",()=>edit(null,only)):null)));
 }
 async function send(body,code){
@@ -488,7 +579,7 @@ async function ask(body){
  if(!res.ok)throw new Error();
  return res.json();
 }
-const payload=(g,skip)=>({title:g.title,area:g.area,why:g.why,finish:g.finish,focus:g.focus,minutes:g.minutes,recent:g.done.slice(0,5).map(d=>d.text),skip:skip||""});
+const payload=(g,skip)=>({milestone:(g.milestones||[]).find(m=>!m.done)?.text||"",title:g.title,area:g.area,why:g.why,finish:g.finish,focus:g.focus,minutes:g.minutes,recent:g.done.slice(0,5).map(d=>d.text),skip:skip||""});
 function aiSettings(problem=""){
  if(framed){alertBox("AI suggestions work in the online app, not in this preview.");return}
  const i=el("input",{type:"password",autocomplete:"current-password",autocapitalize:"off",spellcheck:"false",id:"code"});
