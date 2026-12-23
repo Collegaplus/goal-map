@@ -98,7 +98,7 @@ footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
 <button id="backup">Backup</button>
 </footer>
 <p class="hint" id="saved" role="status"></p>
-<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 15.</p>
+<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 16.</p>
 </main>
 <dialog id="dlg"></dialog>
 <script>
@@ -235,46 +235,52 @@ function plan_block(g){
   list.length?el("p",{},el("b",{},next?"Next milestone: ":"All milestones reached 🎉"),next?next.text+(next.date?` (${nice(next.date)})`:""):""):null,
   list.length?el("details",{},el("summary",{},`All milestones (${list.filter(m=>m.done).length} of ${list.length} done)`),
    el("ul",{class:"miles"},...list.map(m=>el("li",{},el("label",{class:"check"},el("input",{type:"checkbox",checked:m.done,onchange:()=>{m.done=!m.done;save();render()}}),m.text+(m.date?` · ${nice(m.date)}`:"")))))):null,
-  el("div",{class:"row"},btn("Update progress",()=>update(g),late?"primary":""))].filter(Boolean);
+  el("div",{class:"row"},btn("Update progress",()=>update(g),late?"primary":""),btn("✍️ Add my plan",()=>paste_plan("",g.id)))].filter(Boolean);
 }
 const field=(id,label,node)=>{node.id=id;return[el("label",{for:id},label),node]};
 const aiReady=()=>{if(framed){alertBox("AI works in the online app, not in this preview.");return false}if(!getCode()){aiSettings("Turn on AI first, then try again.");return false}return true};
-function paste_plan(text=""){
+// With a goal id, the plan goes into that goal instead of making a new one.
+function paste_plan(text="",into=""){
  if(!aiReady())return;
  const box=el("textarea",{rows:9,maxlength:8000,placeholder:"Paste your plan or notes, in any language. To speak it, tap the microphone on your keyboard."});box.value=text;
  const english=el("input",{type:"checkbox"}),note=el("p",{class:"hint",role:"status"});
- const go=btn("Make my goal",async()=>{
+ const go=btn(into?"Read my plan":"Make my goal",async()=>{
   const t=box.value.trim();if(t.length<10){note.textContent="Write a few words about the goal first.";return}
   go.disabled=true;note.textContent="Reading your plan…";
   try{const a=await ask({kind:"plan",text:t,english:english.checked,today:today()});if(!str(a.goal?.title))throw new Error();
-   if(dlg.open&&box.isConnected)review(a.goal,t)}
+   if(dlg.open&&box.isConnected)review(a.goal,t,into)}
   catch{note.textContent=getCode()?"That did not work. Your text is still here, so try again.":"Your code was not accepted. Turn on AI again."}
   go.disabled=false},"primary");
- open(el("h2",{},"Make a goal from my plan"),...field("plan","Your plan",box),
+ open(el("h2",{},into?"Add my plan to this goal":"Make a goal from my plan"),...field("plan","Your plan",box),
   el("p",{class:"hint"},"Everything in this box is sent to the AI. Leave out health details and names you do not want sent. You can add private notes on the next screen."),
   el("label",{class:"check"},english,"Write the goal in English"),note,el("div",{class:"row"},go,btn("Cancel",close)));
 }
-function review(a,text){
- const title=el("input",{value:str(a.title),maxlength:80});
- const area=el("select",{},...Object.keys(AREAS).map(x=>el("option",{selected:x===a.area},x)));
+function review(a,text,into=""){
+ const old=state.goals.find(x=>x.id===into);
+ const title=el("input",{value:old?old.title:str(a.title),maxlength:80});
+ const area=el("select",{},...Object.keys(AREAS).map(x=>el("option",{selected:x===(old?old.area:a.area)},x)));
  const why=el("textarea",{rows:3});why.value=str(a.why);
  const fin=el("textarea",{rows:3});fin.value=str(a.finish);
  const step=el("input",{value:str(a.step),maxlength:140}),notes=el("textarea",{rows:3,maxlength:4000,placeholder:"Only for you. Never sent to the AI."}),note=el("p",{class:"hint",role:"alert"});
+ notes.value=old?.notes||"";
  const rows=el("div",{class:"miles"});
  const row=m=>{const t=el("input",{value:str(m.text),maxlength:160,"aria-label":"Milestone"}),d=el("input",{type:"date",value:str(m.date),"aria-label":"Date"});
-  const r=el("div",{class:"mile"},t,d,el("button",{type:"button","aria-label":"Remove milestone",onclick:()=>r.remove()},"✕"));rows.append(r)};
- (a.milestones||[]).forEach(row);
- open(el("h2",{},"Check your goal"),el("p",{class:"hint"},"Change anything. Nothing is added until you save."),
+  const r=el("div",{class:"mile","data-done":m.done?"1":""},t,d,el("button",{type:"button","aria-label":"Remove milestone",onclick:()=>r.remove()},"✕"));rows.append(r)};
+ [...(old?.milestones||[]),...(a.milestones||[])].forEach(row);
+ open(el("h2",{},"Check your goal"),el("p",{class:"hint"},old?"Change anything. Your pictures and history stay. Nothing changes until you save.":"Change anything. Nothing is added until you save."),
   ...field("r-title","Goal",title),...field("r-area","Area",area),...field("r-why","Why it matters",why),...field("r-fin","Done looks like",fin),
   el("p",{},el("b",{},"Milestones")),rows,btn("+ Milestone",()=>row({})),
   ...field("r-step","First small step",step),...field("r-notes","🔒 Private notes",notes),note,
   el("div",{class:"row"},btn("Save goal",()=>{
    if(!title.value.trim()){note.textContent="Give the goal a name first.";return}
-   const before=JSON.stringify(state),id="g"+Date.now(),s1=step.value.trim();
-   state.goals.push({id,key:"",area:area.value,title:title.value.trim(),why:why.value.trim(),finish:fin.value.trim(),step:s1,own:s1!=="",stepDay:s1?today():"",tip:"",photo:"",done:[],focus:"",minutes:10,queue:[],notes:notes.value.trim(),
-    milestones:cleanMilestones([...rows.children].map(r=>{const[t,d]=r.querySelectorAll("input");return{text:t.value.trim(),date:d.value}}))});
+   const before=JSON.stringify(state),id=into||"g"+Date.now(),s1=step.value.trim();
+   const v={area:area.value,title:title.value.trim(),why:why.value.trim(),finish:fin.value.trim(),notes:notes.value.trim(),
+    milestones:cleanMilestones([...rows.children].map(r=>{const[t,d]=r.querySelectorAll("input");return{text:t.value.trim(),date:d.value,done:r.dataset.done==="1"}}))};
+   const x=state.goals.find(y=>y.id===into);
+   if(x){Object.assign(x,v);if(s1)Object.assign(x,{step:s1,own:true,stepDay:today(),tip:"",queue:[]})}
+   else state.goals.push({id,key:"",step:s1,own:s1!=="",stepDay:s1?today():"",tip:"",photo:"",done:[],focus:"",minutes:10,queue:[],...v});
    if(save()){sheet=id;render();showGoal()}else state=JSON.parse(before)},"primary"),
-   btn("Back to my text",()=>paste_plan(text)),btn("Cancel",close)));
+   btn("Back to my text",()=>paste_plan(text,into)),btn("Cancel",close)));
 }
 function update(g){
  if(!aiReady())return;
