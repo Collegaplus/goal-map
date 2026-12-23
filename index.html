@@ -58,7 +58,16 @@ button.danger{border-color:#a2372f;color:#a2372f}
 #year{display:flex;justify-content:center;gap:8px;font:700 2.3rem Georgia,serif}
 #year span{background:#fff;border-radius:50%;width:1.45em;height:1.45em;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px #0004;transform:rotate(var(--r))}
 #words{font:italic 1.6rem Georgia,serif;text-transform:uppercase;letter-spacing:.08em;margin-top:8px;overflow-wrap:anywhere}
-.addmore{width:100%;margin-top:6px;border-style:dashed}
+.addmore{flex:1;border-style:dashed}
+.boardbar{display:flex;gap:6px;margin-top:6px}
+.free{position:relative}
+.free>.cut,.free>#centre{position:absolute;margin:0}
+.arranging .cut,.arranging #centre{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.arranging img{pointer-events:none}
+.arranging .sel{outline:3px dashed var(--plum);outline-offset:2px}
+.grip{position:absolute;right:-12px;bottom:-12px;width:32px;height:32px;border-radius:50%;background:var(--plum);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.1rem;touch-action:none;cursor:nwse-resize;box-shadow:0 2px 6px #0006;z-index:2}
+#tools{position:fixed;left:0;right:0;bottom:0;z-index:8;background:#fffdf9f2;box-shadow:0 -3px 14px #0003;padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.arranging{padding-bottom:130px!important}
 .pics{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .pics figure{margin:0;position:relative;width:calc(50% - 4px)}
 .pics img{width:100%;border-radius:8px;display:block}
@@ -74,7 +83,8 @@ footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
 <body>
 <main>
 <header><h1>Goal Map</h1><button id="install" hidden>Install</button></header>
-<section id="board"><div class="cloud" id="top"></div><div id="centre" role="button" tabindex="0"><div id="year"></div><div id="words"></div></div><div class="cloud" id="bottom"></div><button id="more" class="addmore">+ Add a goal</button></section>
+<section id="board"><div class="cloud" id="top"></div><div id="centre" role="button" tabindex="0"><div id="year"></div><div id="words"></div></div><div class="cloud" id="bottom"></div><div class="boardbar"><button id="more" class="addmore">+ Add a goal</button><button id="arrange">✋ Arrange</button></div></section>
+<div id="tools" hidden></div>
 <section id="nudge" aria-live="polite"></section>
 <div id="extra"></div>
 <footer>
@@ -120,7 +130,8 @@ function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const[
 const str=v=>typeof v==="string"?v:"";
 const cleanIdea=i=>i&&str(i.title)?{title:str(i.title),why:str(i.why),steps:Array.isArray(i.steps)?i.steps.map(str).filter(Boolean).slice(0,4):[],cost:str(i.cost)}:null;
 const cleanSide=v=>({about:str(v?.about),week:str(v?.week),chosen:v?.chosen===true,result:str(v?.result),idea:cleanIdea(v?.idea),past:Array.isArray(v?.past)?v.past.filter(x=>x&&str(x.title)).slice(0,20).map(x=>({title:str(x.title),result:str(x.result)})):[]});
-function clean(d){if(!d||!Array.isArray(d.goals))throw new Error("Not a Goal Map backup");return{words:str(d.words),hidden:str(d.hidden),side:cleanSide(d.side),goals:d.goals.map((g,i)=>({id:str(g.id)||"g"+i+Date.now(),area:Object.hasOwn(AREAS,g.area)?g.area:"Other",title:str(g.title),step:str(g.step),key:str(g.key),stepDay:str(g.stepDay),own:g.own===true,pause:str(g.pause),focus:str(g.focus),word:str(g.word),more:Array.isArray(g.more)?g.more.filter(u=>/^data:image\/(jpeg|png|webp);base64,/.test(str(u))).slice(0,3):[],minutes:[2,10,30].includes(g.minutes)?g.minutes:10,tip:str(g.tip),why:str(g.why),finish:str(g.finish),photo:/^data:image\/(jpeg|png|webp);base64,/.test(str(g.photo))?g.photo:"",done:Array.isArray(g.done)?g.done.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,day:str(x.day)})):[]}))}}
+const cleanLayout=l=>{if(!l||typeof l!=="object")return null;const out={};for(const[k,v]of Object.entries(l))if(v&&[v.x,v.y,v.w].every(Number.isFinite))out[k]={x:v.x,y:v.y,w:v.w,z:Number.isFinite(v.z)?v.z:1};return out};
+function clean(d){if(!d||!Array.isArray(d.goals))throw new Error("Not a Goal Map backup");return{layout:cleanLayout(d.layout),words:str(d.words),hidden:str(d.hidden),side:cleanSide(d.side),goals:d.goals.map((g,i)=>({id:str(g.id)||"g"+i+Date.now(),area:Object.hasOwn(AREAS,g.area)?g.area:"Other",title:str(g.title),step:str(g.step),key:str(g.key),stepDay:str(g.stepDay),own:g.own===true,pause:str(g.pause),focus:str(g.focus),word:str(g.word),more:Array.isArray(g.more)?g.more.filter(u=>/^data:image\/(jpeg|png|webp);base64,/.test(str(u))).slice(0,3):[],minutes:[2,10,30].includes(g.minutes)?g.minutes:10,tip:str(g.tip),why:str(g.why),finish:str(g.finish),photo:/^data:image\/(jpeg|png|webp);base64,/.test(str(g.photo))?g.photo:"",done:Array.isArray(g.done)?g.done.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,day:str(x.day)})):[]}))}}
 let state;try{const raw=localStorage.getItem(KEY);state=raw?clean(JSON.parse(raw)):starter()}catch{state=starter()}
 state.goals=state.goals.filter(g=>!untouched(g));
 // Once: drop today's suggested steps so that improved suggestions replace them.
@@ -152,13 +163,17 @@ function render(){
   const pics=photosOf(g),art=`art/${preset(g)?.key||AREA_ART[g.area]}.jpg`;
   const won=g.done.some(d=>d.day===today());
   (pics.length?pics:[""]).forEach((src,i)=>{const n=cuts.length;
-   cuts.push(el("button",{type:"button",class:"cut","aria-label":g.title+(won?", done today":""),style:`--r:${tilt[n%6]}deg;--t:${-tilt[(n+2)%6]*2}deg;--g:${tapes[n%3]};--c:${COLORS[g.area]};--h:${tall[n%4]}px`,onclick:()=>{sheet=g.id;showGoal()}},
-    el("img",{src:src||art,alt:""}),
+   cuts.push(el("button",{type:"button",class:"cut","aria-label":g.title+(won?", done today":""),style:`--r:${tilt[n%6]}deg;--t:${-tilt[(n+2)%6]*2}deg;--g:${tapes[n%3]};--c:${COLORS[g.area]};--h:${tall[n%4]}px`,"data-k":g.id+":"+i,onclick:()=>{if(arranging)return;sheet=g.id;showGoal()}},
+    el("img",{src:src||art,alt:"",onload:()=>place()}),
     n%2===0?el("span",{class:"tape","aria-hidden":"true"}):null,
     won&&i===0?el("span",{class:"won","aria-hidden":"true"},"🌟"):null))});
  });
- const half=Math.ceil(cuts.length/2);
- $("#top").replaceChildren(...cuts.slice(0,half));$("#bottom").replaceChildren(...cuts.slice(half));
+ const canvas=$("#top"),below=$("#bottom");
+ $("#board").insertBefore(centre,below);
+ if(state.layout){canvas.className="free";below.replaceChildren();canvas.replaceChildren(...cuts,centre);place()}
+ else{const half=Math.ceil(cuts.length/2);canvas.className="cloud";canvas.style.height="";centre.removeAttribute("style");
+  canvas.replaceChildren(...cuts.slice(0,half));below.replaceChildren(...cuts.slice(half))}
+ mark();
  // The side hustle lives behind the money pictures. Without a money goal it shows on the front.
  if(!state.goals.some(g=>g.area==="Money"))$("#extra").replaceChildren(sideBox);else $("#extra").replaceChildren();
  today_card();side_card();
@@ -296,7 +311,61 @@ function edit(g,inArea){
    g?btn("Delete",()=>open(el("p",{},`Delete “${g.title}”? This cannot be undone.`),el("div",{class:"row"},btn("Delete",()=>{state.goals=state.goals.filter(x=>x.id!==g.id);sheet=null;save();render();close()},"danger"),btn("Keep it",close))),"danger"):null));
 }
 function editWords(){const i=el("input",{value:state.words,maxlength:80});open(el("h2",{},"Your words"),i,el("div",{class:"row"},btn("Save",()=>{state.words=i.value.trim();save();render();close()},"primary"),btn("Cancel",close)))}
-$("#centre").addEventListener("click",editWords);
+// Arrange mode: positions and sizes are kept as fractions of the board width, so they fit any screen.
+const centre=$("#centre");centre.dataset.k="centre";
+let arranging=false,picked="",drag=null;
+const items=()=>[...document.querySelectorAll("#board [data-k]")];
+function place(){
+ const canvas=$("#top");if(!state.layout||!canvas.classList.contains("free"))return;
+ const W=canvas.clientWidth;if(!W)return;
+ let bottom=0,fresh=[];
+ const put=(n,p)=>{Object.assign(n.style,{left:p.x*100+"%",top:p.y*W+"px",width:p.w*100+"%",zIndex:p.z});bottom=Math.max(bottom,p.y*W+n.offsetHeight)};
+ for(const n of canvas.children){const p=state.layout[n.dataset.k];p?put(n,p):fresh.push(n)}
+ // New pictures go underneath the ones already arranged.
+ fresh.forEach((n,i)=>{const p=state.layout[n.dataset.k]={x:i%2?.52:.01,y:(bottom+8)/W,w:.47,z:1};put(n,p);if(i%2===0&&i<fresh.length-1)bottom-=n.offsetHeight+8});
+ canvas.style.height=bottom+12+"px";
+}
+function snapshot(){
+ const canvas=$("#top"),box=canvas.getBoundingClientRect(),W=canvas.clientWidth,layout={};
+ for(const n of items()){const r=n.getBoundingClientRect(),w=n.offsetWidth,h=n.offsetHeight;
+  layout[n.dataset.k]={x:(r.left+r.width/2-w/2-box.left)/W,y:(r.top+r.height/2-h/2-box.top)/W,w:w/W,z:1}}
+ return layout;
+}
+function mark(){
+ document.querySelectorAll(".grip").forEach(n=>n.remove());
+ for(const n of items()){const on=arranging&&n.dataset.k===picked;n.classList.toggle("sel",on);if(on)n.append(el("span",{class:"grip","aria-hidden":"true"},"⤡"))}
+}
+const topZ=()=>Math.max(1,...Object.values(state.layout).map(p=>p.z));
+function resize(k,w){const p=state.layout[k];p.w=Math.min(1,Math.max(.18,w));p.x=Math.min(p.x,1-p.w);place()}
+function arrange(on){
+ arranging=on;picked="";
+ if(on&&!state.layout){state.layout=snapshot();save();render()}
+ document.body.classList.toggle("arranging",on);
+ const bar=$("#tools");bar.hidden=!on;
+ const step=f=>()=>{if(!state.layout?.[picked]){hint.textContent="Tap a picture first.";return}resize(picked,state.layout[picked].w*f);save()};
+ const hint=el("p",{class:"hint",role:"status",style:"width:100%;text-align:center;margin:0"},"Drag to move. Tap a picture to resize it.");
+ bar.replaceChildren(...on?[hint,btn("− Smaller",step(1/1.18)),btn("+ Bigger",step(1.18)),btn("Tidy up",()=>{state.layout=null;save();render();state.layout=snapshot();save();render()}),btn("Done",()=>arrange(false),"primary")]:[]);
+ mark();
+}
+const board=$("#board");
+board.addEventListener("pointerdown",e=>{
+ const n=e.target.closest("[data-k]");if(!arranging||!n||!e.isPrimary)return;
+ e.preventDefault();picked=n.dataset.k;const p=state.layout[picked];if(!p)return;
+ const size=!!e.target.closest(".grip");if(!size)p.z=topZ()+1;
+ drag={k:picked,size,x:e.clientX,y:e.clientY+scrollY,from:{...p},W:$("#top").clientWidth};
+ mark();place();board.setPointerCapture(e.pointerId);
+});
+board.addEventListener("pointermove",e=>{
+ if(!drag)return;const p=state.layout[drag.k],dx=(e.clientX-drag.x)/drag.W,dy=(e.clientY+scrollY-drag.y)/drag.W;
+ if(drag.size)resize(drag.k,drag.from.w+dx);
+ else{p.x=Math.min(1-p.w,Math.max(0,drag.from.x+dx));p.y=Math.max(0,drag.from.y+dy);place();
+  if(e.clientY>innerHeight-170)scrollBy(0,12);else if(e.clientY<60)scrollBy(0,-12)}
+});
+const drop=()=>{if(drag){drag=null;save()}};
+board.addEventListener("pointerup",drop);board.addEventListener("pointercancel",drop);
+addEventListener("resize",place);
+$("#arrange").addEventListener("click",()=>arrange(!arranging));
+centre.addEventListener("click",()=>{if(!arranging)editWords()});
 $("#centre").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();editWords()}});
 const framed=window.self!==window.top;
 function download(name,type,text){const a=el("a",{href:URL.createObjectURL(new Blob([text],{type})),download:name});document.body.append(a);a.click();a.remove()}
