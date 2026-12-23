@@ -88,6 +88,7 @@ footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
 ul.over{list-style:none;padding:0;margin:0 0 10px}ul.over li{display:flex;gap:8px;padding:3px 0}ul.over small{color:var(--soft)}
 .guide{border-bottom:1px dashed #6b3f6b55;margin-bottom:12px;padding-bottom:12px}.guide h3{margin:0 0 6px}.joke{font-style:italic;margin-bottom:6px}
 .lessonbox{background:#f3e9f3;border-radius:14px;padding:4px 14px;margin:10px 0}.lesson{white-space:pre-line;line-height:1.55}
+.example{background:#fffdf9;border:1px dashed #6b3f6b66;border-radius:12px;padding:10px 12px;user-select:text}
 </style>
 </head>
 <body>
@@ -104,7 +105,7 @@ ul.over{list-style:none;padding:0;margin:0 0 10px}ul.over li{display:flex;gap:8p
 <button id="backup">Backup</button>
 </footer>
 <p class="hint" id="saved" role="status"></p>
-<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 21.</p>
+<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 22.</p>
 </main>
 <dialog id="dlg"></dialog>
 <script>
@@ -425,6 +426,8 @@ const lessons=()=>{try{return JSON.parse(localStorage.getItem("goalmap.lessons")
 const asked={};
 async function teach(g,box,again){
  const show=l=>{box.replaceChildren(el("h3",{},"📖 "+l.title),el("p",{class:"lesson"},l.lesson),
+  ...(l.example?[el("p",{},el("b",{},"How it looks:")),el("p",{class:"lesson example"},l.example),
+   el("div",{class:"row"},btn("Copy the example",e=>navigator.clipboard.writeText(l.example).then(()=>e.target.textContent="Copied ✓",()=>e.target.textContent="Press and hold the text to copy")))]:[]),
   l.try_it?el("p",{},el("b",{},"Try it: "),l.try_it):null,
   el("p",{class:"hint"},"Written by AI, so check anything you act on. ",l.search?el("a",{href:"https://www.google.com/search?q="+encodeURIComponent(l.search),target:"_blank",rel:"noopener"},"Read more"):null),
   el("div",{class:"row"},btn("Teach me the next one",()=>teach(g,box,true))))};
@@ -433,9 +436,9 @@ async function teach(g,box,again){
  if(!getCode()){box.replaceChildren(el("p",{class:"hint"},"Turn on AI to get your lessons."));return}
  box.replaceChildren(el("p",{class:"hint",role:"status"},"📖 Preparing your lesson…"));
  try{
-  asked[g.id]||=ask({kind:"lesson",title:g.title,focus:g.focus,past:had?.past||[]}).finally(()=>delete asked[g.id]);
+  asked[g.id]||=ask({kind:"lesson",title:g.title,why:g.why,focus:g.focus,past:had?.past||[]}).finally(()=>delete asked[g.id]);
   const a=await asked[g.id];if(!str(a.title)||!str(a.lesson))throw new Error();
-  const l={day:today(),title:a.title,lesson:a.lesson,try_it:str(a.try_it),search:str(a.search),past:[a.title,...(had?.past||[]).filter(t=>t!==a.title)].slice(0,30)};
+  const l={day:today(),title:a.title,lesson:a.lesson,example:str(a.example),try_it:str(a.try_it),search:str(a.search),past:[a.title,...(had?.past||[]).filter(t=>t!==a.title)].slice(0,30)};
   localStorage.setItem("goalmap.lessons",JSON.stringify({...lessons(),[g.id]:l}));show(l);
  }catch{box.replaceChildren(el("p",{class:"hint",role:"alert"},"No lesson right now."),el("div",{class:"row"},btn("Try again",()=>teach(g,box,again))))}
 }
