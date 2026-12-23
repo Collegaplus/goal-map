@@ -90,6 +90,7 @@ ul.over{list-style:none;padding:0;margin:0 0 10px}ul.over li{display:flex;gap:8p
 .lessonbox{background:#f3e9f3;border-radius:14px;padding:4px 14px;margin:10px 0}.lesson{white-space:pre-line;line-height:1.55}
 .example{background:#fffdf9;border:1px dashed #6b3f6b66;border-radius:12px;padding:10px 12px;user-select:text}
 .win{margin:2px 0;opacity:.75}
+textarea.answer{min-height:8em;resize:vertical;line-height:1.5;margin:6px 0 10px}
 </style>
 </head>
 <body>
@@ -106,7 +107,7 @@ ul.over{list-style:none;padding:0;margin:0 0 10px}ul.over li{display:flex;gap:8p
 <button id="backup">Backup</button>
 </footer>
 <p class="hint" id="saved" role="status"></p>
-<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 23.</p>
+<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 24.</p>
 </main>
 <dialog id="dlg"></dialog>
 <script>
@@ -145,7 +146,7 @@ const cleanIdea=i=>i&&str(i.title)?{title:str(i.title),why:str(i.why),steps:Arra
 const cleanSide=v=>({about:str(v?.about),week:str(v?.week),chosen:v?.chosen===true,result:str(v?.result),idea:cleanIdea(v?.idea),past:Array.isArray(v?.past)?v.past.filter(x=>x&&str(x.title)).slice(0,20).map(x=>({title:str(x.title),result:str(x.result)})):[]});
 const cleanLayout=l=>{if(!l||typeof l!=="object")return null;const out={};for(const[k,v]of Object.entries(l))if(v&&[v.x,v.y,v.w].every(Number.isFinite))out[k]={x:v.x,y:v.y,w:v.w,z:Number.isFinite(v.z)?v.z:1};return out};
 const cleanMilestones=l=>Array.isArray(l)?l.filter(m=>m&&str(m.text).trim()).slice(0,12).map(m=>({text:str(m.text).slice(0,160),date:/^\d{4}-\d{2}-\d{2}$/.test(str(m.date))?m.date:"",done:m.done===true})):[];
-function clean(d){if(!d||!Array.isArray(d.goals))throw new Error("Not a Goal Map backup");return{layout:cleanLayout(d.layout),words:str(d.words),hidden:str(d.hidden),side:cleanSide(d.side),goals:d.goals.map((g,i)=>({id:str(g.id)||"g"+i+Date.now(),area:Object.hasOwn(AREAS,g.area)?g.area:"Other",title:str(g.title),step:str(g.step),key:str(g.key),stepDay:str(g.stepDay),own:g.own===true,pause:str(g.pause),focus:str(g.focus),word:str(g.word),more:Array.isArray(g.more)?g.more.filter(u=>/^data:image\/(jpeg|png|webp);base64,/.test(str(u))).slice(0,3):[],minutes:[2,10,30].includes(g.minutes)?g.minutes:10,tip:str(g.tip),why:str(g.why),finish:str(g.finish),photo:/^data:image\/(jpeg|png|webp);base64,/.test(str(g.photo))?g.photo:"",done:Array.isArray(g.done)?g.done.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,day:str(x.day)})):[],milestones:cleanMilestones(g.milestones),notes:str(g.notes),queue:Array.isArray(g.queue)?g.queue.map(str).filter(Boolean).slice(0,3):[]}))}}
+function clean(d){if(!d||!Array.isArray(d.goals))throw new Error("Not a Goal Map backup");return{layout:cleanLayout(d.layout),words:str(d.words),hidden:str(d.hidden),side:cleanSide(d.side),goals:d.goals.map((g,i)=>({id:str(g.id)||"g"+i+Date.now(),area:Object.hasOwn(AREAS,g.area)?g.area:"Other",title:str(g.title),step:str(g.step),key:str(g.key),stepDay:str(g.stepDay),own:g.own===true,pause:str(g.pause),focus:str(g.focus),word:str(g.word),more:Array.isArray(g.more)?g.more.filter(u=>/^data:image\/(jpeg|png|webp);base64,/.test(str(u))).slice(0,3):[],minutes:[2,10,30].includes(g.minutes)?g.minutes:10,tip:str(g.tip),why:str(g.why),finish:str(g.finish),photo:/^data:image\/(jpeg|png|webp);base64,/.test(str(g.photo))?g.photo:"",done:Array.isArray(g.done)?g.done.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,day:str(x.day),note:str(x.note)})):[],draft:str(g.draft),tdraft:str(g.tdraft),milestones:cleanMilestones(g.milestones),notes:str(g.notes),queue:Array.isArray(g.queue)?g.queue.map(str).filter(Boolean).slice(0,3):[]}))}}
 let state;try{const raw=localStorage.getItem(KEY);state=raw?clean(JSON.parse(raw)):starter()}catch{state=starter()}
 state.goals=state.goals.filter(g=>!untouched(g));
 // Once: drop today's suggested steps so that improved suggestions replace them.
@@ -227,9 +228,10 @@ function showGoal(){
  const sec=(h,t)=>t?el("p",{},el("b",{},h+": "),t):null;
  open(el("h2",{},`${preset(g)?.icon||AREAS[g.area]} ${g.title}`),gallery,
   pics.length<4?el("label",{for:"add"},pics.length?"Add another picture":"Add your picture"):null,pics.length<4?file:null,note,
-  step_row(g),learns(g)?lesson_box(g):null,...status(),...plan_block(g),sec("Why it matters",g.why),sec("Done looks like",g.finish),
+  step_row(g),g.step&&!(g.pause>today())&&!g.done.some(d=>d.day===today())&&(asksToWrite(g.step)||g.draft)?answer_box(g,"draft",g.step):null,learns(g)?lesson_box(g):null,...status(),...plan_block(g),sec("Why it matters",g.why),sec("Done looks like",g.finish),
   g.notes?el("details",{},el("summary",{},"🔒 Private notes"),el("p",{class:"keep"},g.notes)):null,
   g.done.length?el("p",{class:"hint"},`Small steps taken: ${g.done.length}`):null,
+  g.done.some(d=>d.note)?el("details",{},el("summary",{},"📝 What I wrote"),...g.done.filter(d=>d.note).slice(0,20).map(d=>el("div",{},el("p",{},el("b",{},d.text)),el("p",{class:"lesson"},d.note)))):null,
   g.area==="Money"?sideBox:null,
   el("div",{class:"row"},btn("Edit plan",()=>edit(g)),btn("Back to my map",close,"primary")));
  dlg.dataset.view="goal";dlg.scrollTop=top;
@@ -421,6 +423,7 @@ function guide_box(){
   ...wins.slice(0,4).map(t=>el("p",{class:"win"},"✅ "+t)),
   message?el("p",{},message):null,
   g?.step?el("p",{},el("b",{},`👉 ${g.step}`)):null,
+  g?.step&&asksToWrite(g.step)?answer_box(g,"draft",g.step):null,
   g?el("div",{class:"row"},g.step?btn("✓ Done",()=>finishStep(g),"primary"):null,btn("Open goal",()=>{sheet=g.id;showGoal()})):null,
   pupil?el("div",{class:"row"},btn("📖 Today's lesson",()=>{sheet=pupil.id;showGoal()})):null,
   el("p",{class:"joke"},"😄 "+JOKES[(dayNo()+extraJoke)%JOKES.length]),
@@ -435,8 +438,9 @@ async function teach(g,box,again){
   ...(l.example?[el("p",{},el("b",{},"How it looks:")),el("p",{class:"lesson example"},l.example),
    el("div",{class:"row"},btn("Copy the example",e=>navigator.clipboard.writeText(l.example).then(()=>e.target.textContent="Copied ✓",()=>e.target.textContent="Press and hold the text to copy")))]:[]),
   l.try_it?el("p",{},el("b",{},"Try it: "),l.try_it):null,
+  l.try_it&&!g.done.some(d=>d.day===today()&&d.text==="Lesson: "+l.title)?answer_box(g,"tdraft",l.try_it):null,
   el("p",{class:"hint"},"Written by AI, so check anything you act on. ",l.search?el("a",{href:"https://www.google.com/search?q="+encodeURIComponent(l.search),target:"_blank",rel:"noopener"},"Read more"):null),
-  g.done.some(d=>d.day===today()&&d.text==="Lesson: "+l.title)?el("p",{},el("b",{},"✅ Lesson done")):el("div",{class:"row"},btn("✓ I've done this lesson",()=>{g.done.unshift({text:"Lesson: "+l.title,day:today()});save();render();cheer()},"primary")),
+  g.done.some(d=>d.day===today()&&d.text==="Lesson: "+l.title)?el("p",{},el("b",{},"✅ Lesson done")):el("div",{class:"row"},btn("✓ I've done this lesson",()=>{g.done.unshift({text:"Lesson: "+l.title,day:today(),note:(g.tdraft||"").trim()});g.tdraft="";save();render();cheer()},"primary")),
   el("div",{class:"row"},btn("Teach me the next one",()=>teach(g,box,true))))};
  const all=lessons(),had=all[g.id];
  if(had&&had.day===today()&&!again)return show(had);
@@ -450,6 +454,14 @@ async function teach(g,box,again){
  }catch{box.replaceChildren(el("p",{class:"hint",role:"alert"},"No lesson right now."),el("div",{class:"row"},btn("Try again",()=>teach(g,box,again))))}
 }
 function lesson_box(g){const box=el("div",{class:"lessonbox"});teach(g,box);return box}
+// Room to answer right where the app asks for a list or a few words.
+const asksToWrite=t=>/\b(list|write|note|jot|name|describe|draft|rewrite|choose|pick|think of|post)\b|napisz|wypisz|zapisz|schrijf|noteer/i.test(t||"");
+function answer_box(g,field,label){
+ const t=el("textarea",{rows:6,maxlength:3000,class:"answer","data-a":g.id+":"+field,"aria-label":label,placeholder:"Write it here. It saves as you type and is not sent to the AI."});
+ t.value=g[field]||"";
+ t.addEventListener("input",()=>{g[field]=t.value;for(const o of document.querySelectorAll("textarea.answer"))if(o!==t&&o.dataset.a===t.dataset.a)o.value=t.value;save()});
+ return t;
+}
 function today_card(){
  const box=$("#nudge");
  if(!state.goals.length){box.replaceChildren(el("p",{},"Start by choosing what you want more of."),btn("Choose my goals",()=>pick(),"primary"));return}
@@ -520,7 +532,7 @@ function pause(g){
  open(el("h2",{},"Pause this goal"),el("p",{},g.title),el("div",{class:"row"},btn("Not today",set(1),"primary"),btn("1 week",set(7)),btn("2 weeks",set(14)),btn("Cancel",close)));
 }
 function finishStep(g){
- g.done.unshift({text:g.step,day:today()});g.step="";g.tip="";g.own=false;
+ g.done.unshift({text:g.step,day:today(),note:(g.draft||"").trim()});g.draft="";g.step="";g.tip="";g.own=false;
  if(g.queue?.length){g.step=g.queue.shift();g.own=true;g.stepDay=today()}
  save();render();cheer();
 }
