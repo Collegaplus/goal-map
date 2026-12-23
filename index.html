@@ -107,7 +107,7 @@ textarea.answer{min-height:8em;resize:vertical;line-height:1.5;margin:6px 0 10px
 <button id="backup">Backup</button>
 </footer>
 <p class="hint" id="saved" role="status"></p>
-<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 24.</p>
+<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 25.</p>
 </main>
 <dialog id="dlg"></dialog>
 <script>
@@ -213,7 +213,7 @@ function step_row(g){
 function showGoal(){
  const g=state.goals.find(x=>x.id===sheet);
  if(!g){sheet=null;dlg.close();return}
- const top=dlg.dataset.view==="goal"?dlg.scrollTop:0,pics=photosOf(g);
+ const refocus=keepFocus(),top=dlg.dataset.view==="goal"?dlg.scrollTop:0,pics=photosOf(g);
  const note=el("p",{class:"hint",role:"alert"});
  const file=el("input",{type:"file",accept:"image/*",multiple:true,id:"add"});
  file.addEventListener("change",async()=>{
@@ -234,7 +234,7 @@ function showGoal(){
   g.done.some(d=>d.note)?el("details",{},el("summary",{},"📝 What I wrote"),...g.done.filter(d=>d.note).slice(0,20).map(d=>el("div",{},el("p",{},el("b",{},d.text)),el("p",{class:"lesson"},d.note)))):null,
   g.area==="Money"?sideBox:null,
   el("div",{class:"row"},btn("Edit plan",()=>edit(g)),btn("Back to my map",close,"primary")));
- dlg.dataset.view="goal";dlg.scrollTop=top;
+ dlg.dataset.view="goal";dlg.scrollTop=top;refocus();
 }
 const nice=d=>d?new Date(d+"T12:00").toLocaleDateString([],{day:"numeric",month:"short",year:"numeric"}):"";
 const overdue=g=>(g.milestones||[]).find(m=>!m.done&&m.date&&m.date<today());
@@ -423,7 +423,7 @@ function guide_box(){
   ...wins.slice(0,4).map(t=>el("p",{class:"win"},"✅ "+t)),
   message?el("p",{},message):null,
   g?.step?el("p",{},el("b",{},`👉 ${g.step}`)):null,
-  g?.step&&asksToWrite(g.step)?answer_box(g,"draft",g.step):null,
+  g?.step&&(asksToWrite(g.step)||g.draft)?answer_box(g,"draft",g.step):null,
   g?el("div",{class:"row"},g.step?btn("✓ Done",()=>finishStep(g),"primary"):null,btn("Open goal",()=>{sheet=g.id;showGoal()})):null,
   pupil?el("div",{class:"row"},btn("📖 Today's lesson",()=>{sheet=pupil.id;showGoal()})):null,
   el("p",{class:"joke"},"😄 "+JOKES[(dayNo()+extraJoke)%JOKES.length]),
@@ -450,6 +450,8 @@ async function teach(g,box,again){
   asked[g.id]||=ask({kind:"lesson",title:g.title,why:g.why,focus:g.focus,past:had?.past||[]}).finally(()=>delete asked[g.id]);
   const a=await asked[g.id];if(!str(a.title)||!str(a.lesson))throw new Error();
   const l={day:today(),title:a.title,lesson:a.lesson,example:str(a.example),try_it:str(a.try_it),search:str(a.search),past:[a.title,...(had?.past||[]).filter(t=>t!==a.title)].slice(0,30)};
+  const now=state.goals.find(x=>x.id===g.id);
+  if(now?.tdraft&&had){now.done.unshift({text:"Notes: "+had.title,day:today(),note:now.tdraft.trim()});now.tdraft="";save()}
   localStorage.setItem("goalmap.lessons",JSON.stringify({...lessons(),[g.id]:l}));show(l);
  }catch{box.replaceChildren(el("p",{class:"hint",role:"alert"},"No lesson right now."),el("div",{class:"row"},btn("Try again",()=>teach(g,box,again))))}
 }
@@ -459,11 +461,21 @@ const asksToWrite=t=>/\b(list|write|note|jot|name|describe|draft|rewrite|choose|
 function answer_box(g,field,label){
  const t=el("textarea",{rows:6,maxlength:3000,class:"answer","data-a":g.id+":"+field,"aria-label":label,placeholder:"Write it here. It saves as you type and is not sent to the AI."});
  t.value=g[field]||"";
- t.addEventListener("input",()=>{g[field]=t.value;for(const o of document.querySelectorAll("textarea.answer"))if(o!==t&&o.dataset.a===t.dataset.a)o.value=t.value;save()});
+ t.addEventListener("input",()=>{g[field]=t.value;for(const o of document.querySelectorAll("textarea.answer"))if(o!==t&&o.dataset.a===t.dataset.a)o.value=t.value;clearTimeout(typing);typing=setTimeout(()=>{typing=0;save()},600)});
+ t.addEventListener("blur",flush);
  return t;
 }
+// A redraw must not close the keyboard while someone is writing.
+function keepFocus(){
+ const a=document.activeElement;if(!a?.classList?.contains("answer"))return()=>{};
+ const id=a.dataset.a,from=a.selectionStart,to=a.selectionEnd,where=a.closest("dialog")?dlg:$("#nudge");
+ return()=>{const t=[...where.querySelectorAll("textarea.answer")].find(x=>x.dataset.a===id);if(t){t.focus({preventScroll:true});t.setSelectionRange(from,to)}};
+}
+let typing=0;
+const flush=()=>{if(typing){clearTimeout(typing);typing=0;save()}};
+addEventListener("pagehide",flush);document.addEventListener("visibilitychange",()=>{if(document.hidden)flush()});
 function today_card(){
- const box=$("#nudge");
+ const box=$("#nudge"),refocus=keepFocus();
  if(!state.goals.length){box.replaceChildren(el("p",{},"Start by choosing what you want more of."),btn("Choose my goals",()=>pick(),"primary"));return}
  const doneToday=state.goals.filter(g=>g.done.some(d=>d.day===today())).length,total=state.goals.filter(g=>!(g.pause>today())).length;
  const stars=state.goals.reduce((n,g)=>n+g.done.filter(d=>d.day>=monday()).length,0);
@@ -475,6 +487,7 @@ function today_card(){
   ...status(),
   !getCode()&&!framed?el("div",{class:"row"},btn("Turn on AI suggestions",()=>aiSettings())):null].filter(Boolean));
  if(sheet&&dlg.open&&dlg.dataset.view==="goal")showGoal();
+ refocus();
 }
 const monday=()=>{const d=new Date();return day(-((d.getDay()+6)%7))};
 function setStep(g,text,tip,own){g.step=text.slice(0,140);g.tip=tip||"";g.stepDay=today();g.own=own;save();render()}
@@ -553,7 +566,7 @@ function edit(g,inArea){
     const v={area:area.value,title:title.value.trim(),why:why.value.trim(),finish:fin.value.trim(),step:step.value.trim(),tip:step.value.trim()===(g?g.step:"")?g?.tip||"":"",photo:d.photo,own:step.value.trim()!==""&&(step.value.trim()!==(g?g.step:"")||!!g?.own),stepDay:today()};
     const before=JSON.stringify(state);
     if(g)Object.assign(g,v);else state.goals.push({id:"g"+Date.now(),done:[],focus:"",minutes:10,...v});
-    if(save()){render();close();if(!v.step)suggest()}else state=JSON.parse(before),render()},"primary"),
+    if(save()){render();close();if(!v.step){tried="";suggest()}}else state=JSON.parse(before),render()},"primary"),
    btn("Cancel",close),
    g?btn("Delete",()=>open(el("p",{},`Delete “${g.title}”? This cannot be undone.`),el("div",{class:"row"},btn("Delete",()=>{state.goals=state.goals.filter(x=>x.id!==g.id);sheet=null;save();render();close()},"danger"),btn("Keep it",close))),"danger"):null));
 }
@@ -752,7 +765,7 @@ function pick(inArea){
   const b=el("button",{type:"button",onclick:()=>{
    const before=JSON.stringify(state),g=mine();
    if(!g)state.goals.push({id:"g-"+c.key,key:c.key,area:c.area,title:c.title,step:c.step,why:"",finish:"",photo:"",done:[],own:false,stepDay:"",focus:"",minutes:10,tip:""});
-   else if(g.done.length||photosOf(g).length||g.why||g.finish){note.textContent=`“${c.title}” is on your map and has your notes or history. To remove it, open the goal and tap Edit, then Delete.`;return}
+   else if(g.done.length||photosOf(g).length||g.why||g.finish||g.notes||g.draft||g.tdraft||g.milestones?.length){note.textContent=`“${c.title}” is on your map and has your notes or history. To remove it, open the goal and tap Edit, then Delete.`;return}
    else state.goals=state.goals.filter(x=>x!==g);
    if(!save())state=JSON.parse(before);else{tried="";note.textContent=mine()?`Added “${c.title}” to ${c.area}.`:`Removed “${c.title}”.`}
    paint();render()}},el("span",{"aria-hidden":"true"},c.icon),c.title,mark);
@@ -794,7 +807,7 @@ function aiSettings(problem=""){
 async function suggest(only){
  if(framed||!getCode()||asking)return;
  if(!only&&tried===today())return;
- const all=only||state.goals.filter(g=>!g.own&&g.stepDay!==today()&&!(g.pause>today()));
+ const all=only||state.goals.filter(g=>!g.own&&!g.draft&&g.stepDay!==today()&&!(g.pause>today()));
  if(!all.length)return;
  if(!only)tried=today();
  asking=true;aiProblem="";today_card();
