@@ -98,11 +98,11 @@ ul.over{list-style:none;padding:0;margin:0 0 10px}ul.over li{display:flex;gap:8p
 <footer>
 <button id="pick">Choose goals</button>
 <button id="ai">Turn on AI</button>
-<button id="remind">Daily reminder</button>
+<button id="remind">Morning nudge</button>
 <button id="backup">Backup</button>
 </footer>
 <p class="hint" id="saved" role="status"></p>
-<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 17.</p>
+<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 18.</p>
 </main>
 <dialog id="dlg"></dialog>
 <script>
@@ -146,7 +146,7 @@ let state;try{const raw=localStorage.getItem(KEY);state=raw?clean(JSON.parse(raw
 state.goals=state.goals.filter(g=>!untouched(g));
 // Once: drop today's suggested steps so that improved suggestions replace them.
 try{if(!localStorage.getItem("goalmap.fresh1")){for(const g of state.goals)if(!g.own&&g.stepDay){g.step="";g.stepDay=""}localStorage.setItem("goalmap.v1",JSON.stringify(state));localStorage.setItem("goalmap.fresh1","1")}}catch{}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state));later();return true}catch{alertBox("This could not be saved. The device storage may be full, so try a smaller picture.");return false}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));later();nudgeCopy();return true}catch{alertBox("This could not be saved. The device storage may be full, so try a smaller picture.");return false}}
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const dlg=$("#dlg");
 function open(...nodes){delete dlg.dataset.view;dlg.replaceChildren(...nodes.filter(Boolean));if(!dlg.open)dlg.showModal()}
@@ -500,7 +500,7 @@ centre.addEventListener("click",()=>{if(!arranging)editWords()});
 $("#centre").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();editWords()}});
 const framed=window.self!==window.top;
 function download(name,type,text){const a=el("a",{href:URL.createObjectURL(new Blob([text],{type})),download:name});document.body.append(a);a.click();a.remove()}
-$("#remind").addEventListener("click",()=>{
+function calendarReminder(){
  const time=el("input",{type:"time",value:"09:00",id:"rt"});
  const stamp=()=>today().replace(/-/g,"")+"T"+(time.value||"09:00").replace(":","")+"00";
  const link=el("a",{class:"btn",target:"_blank",rel:"noopener"},"Add to Google Calendar");
@@ -508,6 +508,42 @@ $("#remind").addEventListener("click",()=>{
  time.addEventListener("input",upd);upd();
  open(el("h2",{},"One gentle reminder a day"),el("label",{for:"rt"},"Time"),time,el("p",{class:"hint"},"It goes into your calendar, so your phone reminds you. Delete the event to stop."),
   el("div",{class:"row"},link,framed?null:btn("Other calendar",()=>download("goal-map-reminder.ics","text/calendar",["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Goal Map//EN","BEGIN:VEVENT","UID:goalmap-daily@local","DTSTAMP:"+new Date().toISOString().replace(/[-:]|\.\d+/g,""),"DTSTART:"+stamp(),"DURATION:PT5M","RRULE:FREQ=DAILY","SUMMARY:A quiet minute with my goal map","BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Goal map","TRIGGER:PT0M","END:VALARM","END:VEVENT","END:VCALENDAR",""].join("\r\n"))),btn("Close",close)));
+}
+// Morning nudge: the server sends an empty signal; the phone picks the step from its own copy.
+const NUDGE_API="https://n8n.collegaplus.nl/webhook/goalmap-nudge";
+function nudgeCopy(){
+ if(!("caches"in window))return;
+ const list=state.goals.map(g=>({step:g.step,pause:g.pause,done:g.done[0]?.day||""}));
+ caches.open("nudge-data").then(c=>c.put("nudge.json",new Response(JSON.stringify(list)))).catch(()=>{});
+}
+async function nudge(body){
+ const res=await fetch(NUDGE_API,{method:"POST",headers:{"Content-Type":"application/json","X-Goalmap-Code":getCode()},signal:AbortSignal.timeout(30000),body:JSON.stringify(body)});
+ if(!res.ok)throw new Error();return res.json();
+}
+const keyBytes=k=>Uint8Array.from(atob(k.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+$("#remind").addEventListener("click",()=>{
+ const can=!framed&&"serviceWorker"in navigator&&"PushManager"in window&&"Notification"in window;
+ if(!can)return calendarReminder();
+ const time=el("input",{type:"time",value:localStorage.getItem("goalmap.nudge")||"08:00",id:"nt"}),note=el("p",{class:"hint",role:"status"});
+ const on=!!localStorage.getItem("goalmap.nudge");
+ const run=fn=>async e=>{const b=e.target;b.disabled=true;note.textContent="One moment…";try{await fn()}catch{note.textContent="That did not work. Check your internet and try again."}b.disabled=false};
+ const turnOn=btn(on?"Save time":"Turn on",run(async()=>{
+  if(!getCode()){note.textContent="Turn on AI first. The nudge uses the same code.";return}
+  if(await Notification.requestPermission()!=="granted"){note.textContent="Notifications are blocked. Allow them for this app in your phone settings.";return}
+  const k=await nudge({op:"key"});if(!k.ready){note.textContent="The morning sender is not set up yet. The calendar reminder below works already.";return}
+  const reg=await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(sub&&localStorage.getItem("goalmap.nudgekey")!==k.key){await sub.unsubscribe();sub=null}
+  sub=sub||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(k.key)});
+  const r=await nudge({op:"subscribe",endpoint:sub.endpoint,time:time.value||"08:00"});if(!r.ok)throw new Error();
+  localStorage.setItem("goalmap.nudge",time.value||"08:00");localStorage.setItem("goalmap.nudgekey",k.key);nudgeCopy();
+  note.textContent=`✅ On. One small step every day around ${time.value||"08:00"}. Tap “Send a test” to try it.`}),"primary");
+ open(el("h2",{},"Morning nudge"),el("p",{class:"hint"},"One notification a day with one small step. It is kind, and you can turn it off any time."),
+  el("label",{for:"nt"},"Time"),time,note,
+  el("div",{class:"row"},turnOn,
+   btn("Send a test",run(async()=>{const r=await nudge({op:"test"});note.textContent=r.ok?"Sent. It should appear within a few seconds.":"Turn the nudge on first."})),
+   on?btn("Turn off",run(async()=>{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();await nudge({op:"off"});if(sub)await sub.unsubscribe();localStorage.removeItem("goalmap.nudge");note.textContent="Off."})):null,
+   btn("Calendar instead",calendarReminder),btn("Close",close)));
 });
 $("#backup").addEventListener("click",()=>{
  const box=el("textarea",{rows:4,placeholder:"Paste a backup here to restore it","aria-label":"Backup text"}),note=el("p",{class:"hint",role:"status"});
@@ -674,7 +710,7 @@ if(!framed&&"serviceWorker"in navigator&&location.protocol.startsWith("http")){
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!dlg.open||dlg.dataset.view==="goal")){render();sync().then(()=>suggest()).then(()=>newSide())}});
 addEventListener("online",()=>sync());
-render();sync().then(()=>suggest()).then(()=>newSide());
+render();nudgeCopy();sync().then(()=>suggest()).then(()=>newSide());
 </script>
 </body>
 </html>
