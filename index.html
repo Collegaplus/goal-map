@@ -102,7 +102,7 @@ ul.over{list-style:none;padding:0;margin:0 0 10px}ul.over li{display:flex;gap:8p
 <button id="backup">Backup</button>
 </footer>
 <p class="hint" id="saved" role="status"></p>
-<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 18.</p>
+<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 19.</p>
 </main>
 <dialog id="dlg"></dialog>
 <script>
@@ -239,7 +239,7 @@ function plan_block(g){
   list.length?el("p",{},el("b",{},next?"Next milestone: ":"All milestones reached 🎉"),next?next.text+(next.date?` (${nice(next.date)})`:""):""):null,
   list.length?el("details",{},el("summary",{},`All milestones (${list.filter(m=>m.done).length} of ${list.length} done)`),
    el("ul",{class:"miles"},...list.map(m=>el("li",{},el("label",{class:"check"},el("input",{type:"checkbox",checked:m.done,onchange:()=>{m.done=!m.done;save();render()}}),m.text+(m.date?` · ${nice(m.date)}`:"")))))):null,
-  el("div",{class:"row"},btn("Update progress",()=>update(g),late?"primary":""),btn("✍️ Add my plan",()=>paste_plan("",g.id)))].filter(Boolean);
+  el("div",{class:"row"},btn("Update progress",()=>update(g),late?"primary":""),btn("✍️ Add my plan",()=>paste_plan("",g.id)),btn("💡 How can I get there?",()=>how(g)))].filter(Boolean);
 }
 const field=(id,label,node)=>{node.id=id;return[el("label",{for:id},label),node]};
 const aiReady=()=>{if(framed){alertBox("AI works in the online app, not in this preview.");return false}if(!getCode()){aiSettings("Turn on AI first, then try again.");return false}return true};
@@ -298,7 +298,20 @@ function update(g){
   go.disabled=false},"primary");
  open(el("h2",{},"Update: "+g.title),...field("up","My update",box),el("p",{class:"hint"},"Your update, this goal and its milestones go to the AI. Private notes do not."),note,el("div",{class:"row"},go,btn("Cancel",close)));
 }
-function proposal(id,text,a){
+function how(g,text=""){
+ if(!aiReady())return;
+ const box=el("textarea",{rows:3,maxlength:1000,placeholder:"Optional: time, money, what you already have or tried"}),note=el("p",{class:"hint",role:"status"});box.value=text;
+ const go=btn("Suggest a route",async()=>{
+  go.disabled=true;note.textContent="Thinking…";const t=box.value.trim();
+  try{const a=await ask({kind:"how",today:today(),context:t,goal:{title:g.title,area:g.area,why:g.why,finish:g.finish,milestones:g.milestones||[]}});
+   if(!Array.isArray(a.steps)||!a.steps.length)throw new Error();
+   if(dlg.open&&box.isConnected)proposal(g.id,t,a,()=>how(g,t))}
+  catch{note.textContent=getCode()?"No suggestion right now. Try again in a moment.":"Your code was not accepted. Turn on AI again."}
+  go.disabled=false},"primary");
+ open(el("h2",{},"How can I get there?"),el("p",{},g.title),...field("how","Take into account",box),
+  el("p",{class:"hint"},"This goal, its milestones and this box go to the AI. Private notes do not."),note,el("div",{class:"row"},go,btn("Cancel",close)));
+}
+function proposal(id,text,a,back){
  const g=state.goals.find(x=>x.id===id);if(!g)return close();
  const list=g.milestones||[],picks=[];
  const pick_=(label,apply)=>{const c=el("input",{type:"checkbox",checked:true});picks.push([c,apply]);return el("label",{class:"check"},c,label)};
@@ -307,7 +320,7 @@ function proposal(id,text,a){
   ...(a.changes||[]).filter(c=>list[c.n]&&str(c.text)&&(c.text!==list[c.n].text||str(c.date)!==list[c.n].date)).map(c=>pick_(`Change “${list[c.n].text}” to: ${c.text}${c.date?` · ${nice(c.date)}`:""}`,x=>Object.assign(x.milestones[c.n],{text:c.text,date:c.date}))),
   ...(a.add||[]).filter(m=>str(m.text)).map(m=>pick_(`Add: ${m.text}${m.date?` · ${nice(m.date)}`:""}`,x=>x.milestones.push({text:m.text,date:m.date,done:false})))];
  const steps=(a.steps||[]).map(str).filter(Boolean).slice(0,3),use=steps.length?el("input",{type:"checkbox",checked:true}):null;
- open(el("h2",{},"Suggested changes"),el("p",{},str(a.note)),...items,
+ open(el("h2",{},back?"A possible route":"Suggested changes"),el("p",{},str(a.note)),...items,
   steps.length?el("label",{class:"check"},use,"Use these next steps, one at a time:"):null,el("ol",{},...steps.map(x=>el("li",{},x))),
   el("div",{class:"row"},btn("Accept",()=>{
    const before=JSON.stringify(state),x=state.goals.find(y=>y.id===id);x.milestones=x.milestones||[];
@@ -315,7 +328,7 @@ function proposal(id,text,a){
    x.milestones=cleanMilestones(x.milestones.sort((p,q)=>(p.date||"9999").localeCompare(q.date||"9999")));
    if(use?.checked){x.step=steps[0].slice(0,140);x.tip="";x.own=true;x.stepDay=today();x.queue=steps.slice(1);x.pause=""}
    if(save()){render();close();cheer()}else state=JSON.parse(before)},"primary"),
-   btn("Change my update",()=>{update(g);$("#up").value=text}),btn("Cancel",close)));
+   btn(back?"Ask again":"Change my update",back||(()=>{update(g);$("#up").value=text})),btn("Cancel",close)));
 }
 // Steps taken and milestones, looking back and ahead over the chosen period.
 const PERIODS={Day:[0,0],Week:[6,7],Month:[30,31],Year:[364,365]};
