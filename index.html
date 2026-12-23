@@ -33,6 +33,9 @@ button.danger{border-color:#a2372f;color:#a2372f}
 .ideas button{display:block;width:100%;text-align:left;border-radius:10px;margin:6px 0}
 .check{display:flex;gap:6px;align-items:center;font-weight:400}
 .check input{width:auto}
+.photos{position:absolute;inset:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(45%,1fr));grid-auto-rows:1fr}
+.photos img{position:static;width:100%;height:100%;object-fit:cover;min-height:0}
+.step .name{border:0;padding:0;color:var(--soft);font-size:.85rem;text-align:left;text-decoration:underline;border-radius:0}
 .confetti{position:fixed;top:-20px;z-index:9;pointer-events:none;font-size:1.3rem;animation:fall 1.6s ease-in forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(420deg);opacity:.2}}
 @media(prefers-reduced-motion:reduce){.confetti{display:none}.bar i{transition:none}}
@@ -68,8 +71,8 @@ footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
 <main>
 <header><h1>Goal Map</h1><button id="install" hidden>Install</button></header>
 <section id="nudge" aria-live="polite"></section>
-<section id="side" hidden></section>
 <section id="board"><div id="centre" class="tile-centre" role="button" tabindex="0"><div id="year"></div><div id="words" class="serif"></div></div></section>
+<div id="extra"></div>
 <footer>
 <button id="pick">Choose goals</button>
 <button id="ai">Turn on AI</button>
@@ -120,7 +123,11 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(state));return true}
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const dlg=$("#dlg");
 function open(...nodes){delete dlg.dataset.view;dlg.replaceChildren(...nodes.filter(Boolean));if(!dlg.open)dlg.showModal()}
-const close=()=>dlg.close();
+// While an area is open, closing a sub-screen goes back to that area.
+let area=null;
+const close=()=>{if(area&&dlg.dataset.view!=="area")showArea();else{area=null;dlg.close()}};
+dlg.addEventListener("close",()=>{if(!dlg.open)area=null});
+const sideBox=el("section",{id:"side"});
 const btn=(text,fn,cls)=>el("button",{type:"button",class:cls,onclick:fn},text);
 function alertBox(t){open(el("p",{},t),btn("OK",close,"primary"))}
 let asking=false,aiProblem="",tried="";
@@ -134,41 +141,56 @@ function render(){
  $("#words").textContent=state.words||"Tap to write your words";
  prepare();
  const board=$("#board");board.querySelectorAll(".tile").forEach(t=>t.remove());
- for(const g of ordered())board.append(el("button",{class:"tile",type:"button",style:"--c:"+COLORS[g.area],onclick:()=>view(g)},
-  g.photo?el("img",{src:g.photo,alt:""}):el("span",{class:"emoji","aria-hidden":"true"},preset(g)?.icon||AREAS[g.area]),
-  el("span",{class:"label"},el("small",{},g.area),el("b",{},g.title))));
+ const areas=Object.keys(AREAS).filter(a=>state.goals.some(g=>g.area===a));
+ for(const a of areas){
+  const goals=state.goals.filter(g=>g.area===a),photos=goals.map(g=>g.photo).filter(Boolean).slice(0,4);
+  const done=goals.filter(g=>g.done.some(d=>d.day===today())).length,waiting=goals.filter(g=>g.step&&!(g.pause>today())&&!g.done.some(d=>d.day===today())).length;
+  const info=[waiting?`${waiting} to do`:"",done?`${done} done ✅`:""].filter(Boolean).join(" · ")||"resting";
+  board.append(el("button",{class:"tile",type:"button",style:"--c:"+COLORS[a],onclick:()=>{area=a;showArea()}},
+   photos.length?el("span",{class:"photos"},...photos.map(u=>el("img",{src:u,alt:""}))):el("span",{class:"emoji","aria-hidden":"true"},AREAS[a]),
+   el("span",{class:"label"},el("small",{},info),el("b",{},a))));
+ }
  board.append(el("button",{class:"tile add",type:"button",onclick:()=>edit()},"+ My own goal"));
+ // The side hustle lives inside Money. Without a money goal it shows on the front.
+ if(!areas.includes("Money"))$("#extra").replaceChildren(sideBox);else $("#extra").replaceChildren();
  today_card();side_card();
  $("#ai").textContent=getCode()?"AI is on ✓":"Turn on AI";
 }
 const ordered=()=>[...state.goals].sort((a,b)=>Object.keys(AREAS).indexOf(a.area)-Object.keys(AREAS).indexOf(b.area));
+function status(){
+ return[asking?el("p",{class:"hint",role:"status"},"Thinking of ideas…"):null,aiProblem?el("p",{class:"hint",role:"alert"},aiProblem):null].filter(Boolean);
+}
+function step_row(g){
+ const did=g.done.find(d=>d.day===today());
+ const name=el("button",{type:"button",class:"name",onclick:()=>view(g)},`${preset(g)?.icon||AREAS[g.area]} ${g.title}`);
+ const row=(text,...kids)=>el("div",{class:"step",style:"--c:"+COLORS[g.area]},el("div",{},name,...text),...kids.filter(Boolean));
+ if(g.pause>today())return row([el("div",{},g.pause===day(1)?"Resting today":"Paused until "+new Date(g.pause+"T12:00").toLocaleDateString(undefined,{day:"numeric",month:"long"}))],
+  el("button",{type:"button","aria-label":"Resume "+g.title,onclick:()=>{g.pause="";tried="";save();render();suggest()}},"Resume"));
+ if(did)return row([el("div",{},did.text)],el("span",{"aria-label":"Done today"},"✅"));
+ return row([el("div",{},g.step||(asking?"…":"No step yet")),g.step&&g.tip?el("span",{class:"tip"},"💡 "+g.tip):null].filter(Boolean),
+  g.step?el("button",{type:"button",class:"primary","aria-label":"Done: "+g.step,onclick:()=>finishStep(g)},"✓"):null,
+  el("button",{type:"button","aria-label":"Change the step for "+g.title,onclick:()=>choose(g)},"✎"),
+  el("button",{type:"button","aria-label":"Pause "+g.title,onclick:()=>pause(g)},"💤"));
+}
+function showArea(){
+ const goals=state.goals.filter(g=>g.area===area);
+ if(!goals.length){area=null;dlg.close();return}
+ const top=dlg.dataset.view==="area"?dlg.scrollTop:0;
+ open(el("h2",{},`${AREAS[area]} ${area}`),...goals.map(step_row),...status(),area==="Money"?sideBox:null,
+  el("div",{class:"row"},btn("+ Add a goal here",()=>edit(null,area)),btn("Close",close,"primary")));
+ dlg.dataset.view="area";dlg.scrollTop=top;
+}
 function today_card(){
  const box=$("#nudge");
  if(!state.goals.length){box.replaceChildren(el("p",{},"Start by choosing what you want more of."),btn("Choose my goals",pick,"primary"));return}
- let open_=0;
- const rows=ordered().map(g=>{
-  const did=g.done.find(d=>d.day===today());
-  const head=el("small",{},`${AREAS[g.area]} ${g.area} · ${g.title}`);
-  const row=(...kids)=>el("div",{class:"step",style:"--c:"+COLORS[g.area]},...kids);
-  if(g.pause>today())return row(el("div",{},head,g.pause===day(1)?"Resting today":"Paused until "+new Date(g.pause+"T12:00").toLocaleDateString(undefined,{day:"numeric",month:"long"})),
-   el("button",{type:"button","aria-label":"Resume "+g.title,onclick:()=>{g.pause="";tried="";save();today_card();suggest()}},"Resume"));
-  if(did)return row(el("div",{},head,did.text),el("span",{"aria-label":"Done today"},"✅"));
-  if(g.step)open_++;
-  return row(el("div",{},head,g.step||(asking?"…":"No step yet"),g.step&&g.tip?el("span",{class:"tip"},"💡 "+g.tip):null),
-   g.step?el("button",{type:"button",class:"primary","aria-label":"Done: "+g.step,onclick:()=>finishStep(g)},"✓"):null,
-   el("button",{type:"button","aria-label":"Change the step for "+g.title,onclick:()=>choose(g)},"✎"),
-   el("button",{type:"button","aria-label":"Pause "+g.title,onclick:()=>pause(g)},"💤"));
- });
  const doneToday=state.goals.filter(g=>g.done.some(d=>d.day===today())).length,total=state.goals.filter(g=>!(g.pause>today())).length;
  const stars=state.goals.reduce((n,g)=>n+g.done.filter(d=>d.day>=monday()).length,0);
- box.replaceChildren(...[el("p",{},el("b",{},"Today's small steps")),
-  el("p",{class:"hint"},`${doneToday} of ${Math.max(total,doneToday)} done today · ⭐ ${stars} this week`),
+ box.replaceChildren(...[el("p",{},el("b",{},doneToday?"Nice. One step counts ✨":"Open an area and pick one small step")),
+  el("p",{class:"hint"},`${doneToday} done today · ⭐ ${stars} this week`),
   el("div",{class:"bar","aria-hidden":"true"},el("i",{style:`width:${total?Math.min(100,100*doneToday/total):0}%`})),
-  ...rows,
-  !open_&&doneToday?el("p",{},"Well done. That is enough for today ✨"):null,
-  asking?el("p",{class:"hint",role:"status"},"Thinking of ideas…"):null,
-  aiProblem?el("p",{class:"hint",role:"alert"},aiProblem):null,
-  el("div",{class:"row"},!getCode()&&!framed?btn("Turn on AI suggestions",()=>aiSettings()):null)].filter(Boolean));
+  ...status(),
+  !getCode()&&!framed?el("div",{class:"row"},btn("Turn on AI suggestions",()=>aiSettings())):null].filter(Boolean));
+ if(area&&dlg.open&&dlg.dataset.view==="area")showArea();
 }
 const monday=()=>{const d=new Date();return day(-((d.getDay()+6)%7))};
 function setStep(g,text,tip,own){g.step=text.slice(0,140);g.tip=tip||"";g.stepDay=today();g.own=own;save();render()}
@@ -187,9 +209,9 @@ function choose(g){
   getCode()&&!framed?el("div",{class:"row"},more):null,list,
   el("div",{class:"row"},btn("Save",()=>{keep();const t=own.value.trim();if(t!==g.step)setStep(g,t,"",t!=="");else render();close()},"primary"),btn("Cancel",close)));
 }
-function cheer(){const bits=["🎉","✨","⭐","💜","🌸"];for(let i=0;i<18;i++){const c=el("span",{class:"confetti","aria-hidden":"true",style:`left:${Math.random()*95}vw;animation-delay:${Math.random()*.4}s`},bits[i%5]);document.body.append(c);setTimeout(()=>c.remove(),2200)}}
+function cheer(){const bits=["🎉","✨","⭐","💜","🌸"];for(let i=0;i<18;i++){const c=el("span",{class:"confetti","aria-hidden":"true",style:`left:${Math.random()*95}vw;animation-delay:${Math.random()*.4}s`},bits[i%5]);(dlg.open?dlg:document.body).append(c);setTimeout(()=>c.remove(),2200)}}
 function side_card(){
- const box=$("#side"),v=state.side;box.hidden=!state.goals.length;
+ const box=sideBox,v=state.side;box.hidden=!state.goals.length;
  const idea=v.week===monday()?v.idea:null;
  const about=()=>{const t=el("textarea",{rows:3,maxlength:300,id:"about",placeholder:"What you enjoy and are good at, and hours free at the weekend"});t.value=v.about;
   open(el("h2",{},"About your weekend"),el("label",{for:"about"},"So the ideas fit you"),t,el("div",{class:"row"},btn("Save",()=>{v.about=t.value.trim();save();close()},"primary"),btn("Cancel",close)))};
@@ -222,7 +244,7 @@ async function newSide(asked){
 }
 const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 function pause(g){
- const set=n=>()=>{g.pause=day(n);save();close();today_card()};
+ const set=n=>()=>{g.pause=day(n);save();render();close()};
  open(el("h2",{},"Pause this goal"),el("p",{},g.title),el("div",{class:"row"},btn("Not today",set(1),"primary"),btn("1 week",set(7)),btn("2 weeks",set(14)),btn("Cancel",close)));
 }
 function finishStep(g){
@@ -235,8 +257,8 @@ function view(g){
   el("div",{class:"row"},g.step?btn("I did the step",()=>{finishStep(g);close()},"primary"):null,btn("Edit",()=>edit(g)),btn("Close",close)));
 }
 function shrink(file){return new Promise((ok,no)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{const s=Math.min(1,700/Math.max(img.width,img.height)),c=el("canvas",{width:Math.round(img.width*s),height:Math.round(img.height*s)});c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL("image/jpeg",.78))};img.onerror=()=>{URL.revokeObjectURL(url);no()};img.src=url})}
-function edit(g){
- const d=g?{...g}:{area:"Health",title:"",why:"",finish:"",step:"",photo:""};
+function edit(g,inArea){
+ const d=g?{...g}:{area:inArea||"Health",title:"",why:"",finish:"",step:"",photo:""};
  const f=(label,node)=>{node.id="f-"+label.replace(/\W+/g,"");return[el("label",{for:node.id},label),node]};
  const area=el("select",{},...Object.keys(AREAS).map(a=>el("option",{selected:a===d.area},a)));
  const title=el("input",{value:d.title,maxlength:80,placeholder:"Be concrete"});
@@ -349,7 +371,7 @@ addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt_=e;$("#inst
 if(!framed&&!standalone&&/iphone|ipad|ipod/i.test(navigator.userAgent))$("#install").hidden=false;
 $("#install").addEventListener("click",async()=>{if(prompt_){prompt_.prompt();await prompt_.userChoice;prompt_=null;$("#install").hidden=true}else alertBox("In Safari, tap the Share button and then “Add to Home Screen”.")});
 if(!framed&&"serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!dlg.open){render();suggest().then(()=>newSide())}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!dlg.open||dlg.dataset.view==="area")){render();suggest().then(()=>newSide())}});
 render();suggest().then(()=>newSide());
 </script>
 </body>
