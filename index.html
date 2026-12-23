@@ -16,14 +16,26 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-ap
 main{max-width:920px;margin:0 auto;padding:16px}
 h1,h2,.serif{font-family:Georgia,"Times New Roman",serif}
 header{display:flex;align-items:center;justify-content:space-between;gap:8px}
-h1{font-size:1.5rem;margin:0}
+h1{font-size:1.7rem;margin:0;background:linear-gradient(90deg,var(--plum),var(--copper),var(--teal));-webkit-background-clip:text;background-clip:text;color:transparent}
 button,.btn{font:inherit;border:1px solid var(--plum);background:transparent;color:var(--plum);border-radius:999px;padding:8px 16px;cursor:pointer;text-decoration:none;display:inline-block}
 button.primary{background:var(--plum);color:#fff}
 button.danger{border-color:#a2372f;color:#a2372f}
 #nudge{background:var(--card);border-left:6px solid var(--teal);border-radius:12px;padding:12px 16px;margin:14px 0;box-shadow:0 2px 8px #0001}
 #nudge p{margin:0 0 8px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-#guide{width:100%;margin-top:14px;padding:12px}
+#side{background:linear-gradient(135deg,#fff3dc,#fbe3ee);border-radius:14px;padding:14px 16px;margin:14px 0;box-shadow:0 2px 8px #0001}
+#side p{margin:0 0 8px}
+#side h2{margin:0 0 6px;font-size:1.15rem}
+.bar{height:10px;border-radius:9px;background:#eadfe6;overflow:hidden;margin:4px 0 8px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--rose),var(--copper));transition:width .5s}
+.step{border-left:5px solid var(--c,var(--teal));padding-left:8px!important}
+.step .tip{display:block;font-size:.85rem;color:var(--soft);margin-top:3px}
+.ideas button{display:block;width:100%;text-align:left;border-radius:10px;margin:6px 0}
+.check{display:flex;gap:6px;align-items:center;font-weight:400}
+.check input{width:auto}
+.confetti{position:fixed;top:-20px;z-index:9;pointer-events:none;font-size:1.3rem;animation:fall 1.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(420deg);opacity:.2}}
+@media(prefers-reduced-motion:reduce){.confetti{display:none}.bar i{transition:none}}
 .step{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #eadfe6}
 .step div{flex:1;min-width:0;overflow-wrap:anywhere}
 .step small{display:block;color:var(--soft)}
@@ -33,8 +45,7 @@ button.danger{border-color:#a2372f;color:#a2372f}
 #picks button[aria-pressed="true"]{background:var(--plum);border-color:var(--plum);color:#fff}
 #picks span{display:block;font-size:1.6rem}
 #board{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.tile{position:relative;aspect-ratio:1;border:0;border-radius:10px;padding:0;overflow:hidden;background:var(--card);border-top:7px solid var(--teal);box-shadow:0 3px 10px #0002;color:#fff;text-align:left}
-.tile:nth-child(even){border-top-color:var(--copper)}
+.tile{position:relative;aspect-ratio:1;border:0;border-radius:10px;padding:0;overflow:hidden;background:var(--card);border-top:7px solid var(--c,var(--teal));box-shadow:0 3px 10px #0002;color:#fff;text-align:left}
 .tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .tile .emoji{position:absolute;inset:0 0 30% 0;display:flex;align-items:center;justify-content:center;font-size:3.6rem}
 .tile .label{position:absolute;left:0;right:0;bottom:0;padding:26px 10px 10px;background:linear-gradient(transparent,#1d0f1ae6)}
@@ -57,19 +68,21 @@ footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
 <main>
 <header><h1>Goal Map</h1><button id="install" hidden>Install</button></header>
 <section id="nudge" aria-live="polite"></section>
+<section id="side" hidden></section>
 <section id="board"><div id="centre" class="tile-centre" role="button" tabindex="0"><div id="year"></div><div id="words" class="serif"></div></div></section>
 <footer>
 <button id="pick">Choose goals</button>
-<button id="ai">AI settings</button>
+<button id="ai">Turn on AI</button>
 <button id="remind">Daily reminder</button>
 <button id="backup">Backup</button>
 </footer>
-<p class="hint">Your map is stored on this device. With AI suggestions on, your goals and recent steps are sent to your server and to the AI provider. Pictures are never sent.</p>
+<p class="hint">Your map is stored on this device. With AI on, your goals, recent steps and side hustle notes are sent to your server and to the AI provider. Pictures are never sent.</p>
 </main>
 <dialog id="dlg"></dialog>
 <script>
 "use strict";
 const KEY="goalmap.v1";
+const COLORS={Health:"#2f8f8c",Money:"#c9962b",Work:"#4a6fb3","Home & love":"#c2577f","Joy & learning":"#8a5cc0",Travel:"#c47a45",Other:"#7d6a78"};
 const AREAS={Health:"🌿",Money:"💶",Work:"💼","Home & love":"🏡","Joy & learning":"🎨",Travel:"⛰️",Other:"✨"};
 const COMMON=[
 ["feel-healthy","Health","🌿","Feel healthy","Drink a glass of water and take five slow breaths"],
@@ -81,7 +94,7 @@ const COMMON=[
 ["home","Home & love","🏡","A peaceful home","Clear one small spot"],
 ["love","Home & love","❤️","Time with loved ones","Send someone a warm message"],
 ["save","Money","🐷","Build an emergency fund","Write down today's spending"],
-["invest","Money","📈","Learn investing","Read one page about an investing basic"],
+["invest","Money","📈","Learn investing","Look up what compound interest means"],
 ["debt","Money","💳","Pay off debt","List one debt and its monthly payment"],
 ["work","Work","💼","Do well at work","Pick the one task that matters most today"],
 ["network","Work","🤝","Grow my network","Leave one thoughtful comment online"],
@@ -89,14 +102,16 @@ const COMMON=[
 ["create","Joy & learning","🎨","Create for fun","Make something small, just for you"],
 ["travel","Travel","⛰️","Travel more","Save one place you want to see"]
 ].map(([key,area,icon,title,step])=>({key,area,icon,title,step}));
-const starter=()=>({words:"I am enough",hidden:"",goals:[]});
+const starter=()=>({words:"I am enough",hidden:"",side:{about:"",week:"",chosen:false,result:"",idea:null,past:[]},goals:[]});
 const OLD=[["g1","Feel healthy and cared for","Take one quiet 10-minute pause"],["g2","Start my emergency fund","Pick the amount for the first transfer"],["g3","Start well in my new role","Write three goals for the first month"],["g4","A peaceful, shared home","Plan one evening together"],["g5","Have fun creating","Make something small, just for me"]];
 const untouched=g=>!g.done.length&&!g.photo&&!g.why&&!g.finish&&OLD.some(([id,t,st])=>g.id===id&&g.title===t&&g.step===st);
 const preset=g=>COMMON.find(c=>c.key===g.key);
 const $=s=>document.querySelector(s);
 function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?"":v)}e.append(...kids.filter(k=>k!=null));return e}
 const str=v=>typeof v==="string"?v:"";
-function clean(d){if(!d||!Array.isArray(d.goals))throw new Error("Not a Goal Map backup");return{words:str(d.words),hidden:str(d.hidden),goals:d.goals.map((g,i)=>({id:str(g.id)||"g"+i+Date.now(),area:Object.hasOwn(AREAS,g.area)?g.area:"Other",title:str(g.title),step:str(g.step),key:str(g.key),stepDay:str(g.stepDay),own:g.own===true,pause:str(g.pause),why:str(g.why),finish:str(g.finish),photo:/^data:image\/(jpeg|png|webp);base64,/.test(str(g.photo))?g.photo:"",done:Array.isArray(g.done)?g.done.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,day:str(x.day)})):[]}))}}
+const cleanIdea=i=>i&&str(i.title)?{title:str(i.title),why:str(i.why),steps:Array.isArray(i.steps)?i.steps.map(str).filter(Boolean).slice(0,4):[],cost:str(i.cost)}:null;
+const cleanSide=v=>({about:str(v?.about),week:str(v?.week),chosen:v?.chosen===true,result:str(v?.result),idea:cleanIdea(v?.idea),past:Array.isArray(v?.past)?v.past.filter(x=>x&&str(x.title)).slice(0,20).map(x=>({title:str(x.title),result:str(x.result)})):[]});
+function clean(d){if(!d||!Array.isArray(d.goals))throw new Error("Not a Goal Map backup");return{words:str(d.words),hidden:str(d.hidden),side:cleanSide(d.side),goals:d.goals.map((g,i)=>({id:str(g.id)||"g"+i+Date.now(),area:Object.hasOwn(AREAS,g.area)?g.area:"Other",title:str(g.title),step:str(g.step),key:str(g.key),stepDay:str(g.stepDay),own:g.own===true,pause:str(g.pause),focus:str(g.focus),minutes:[2,10,30].includes(g.minutes)?g.minutes:10,tip:str(g.tip),why:str(g.why),finish:str(g.finish),photo:/^data:image\/(jpeg|png|webp);base64,/.test(str(g.photo))?g.photo:"",done:Array.isArray(g.done)?g.done.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,day:str(x.day)})):[]}))}}
 let state;try{const raw=localStorage.getItem(KEY);state=raw?clean(JSON.parse(raw)):starter()}catch{state=starter()}
 state.goals=state.goals.filter(g=>!untouched(g));
 // Once: drop today's suggested steps so that improved suggestions replace them.
@@ -119,34 +134,91 @@ function render(){
  $("#words").textContent=state.words||"Tap to write your words";
  prepare();
  const board=$("#board");board.querySelectorAll(".tile").forEach(t=>t.remove());
- for(const g of state.goals)board.append(el("button",{class:"tile",type:"button",onclick:()=>view(g)},
+ for(const g of ordered())board.append(el("button",{class:"tile",type:"button",style:"--c:"+COLORS[g.area],onclick:()=>view(g)},
   g.photo?el("img",{src:g.photo,alt:""}):el("span",{class:"emoji","aria-hidden":"true"},preset(g)?.icon||AREAS[g.area]),
   el("span",{class:"label"},el("small",{},g.area),el("b",{},g.title))));
  board.append(el("button",{class:"tile add",type:"button",onclick:()=>edit()},"+ My own goal"));
- today_card();
+ today_card();side_card();
+ $("#ai").textContent=getCode()?"AI is on ✓":"Turn on AI";
 }
+const ordered=()=>[...state.goals].sort((a,b)=>Object.keys(AREAS).indexOf(a.area)-Object.keys(AREAS).indexOf(b.area));
 function today_card(){
  const box=$("#nudge");
  if(!state.goals.length){box.replaceChildren(el("p",{},"Start by choosing what you want more of."),btn("Choose my goals",pick,"primary"));return}
  let open_=0;
- const rows=state.goals.map(g=>{
+ const rows=ordered().map(g=>{
   const did=g.done.find(d=>d.day===today());
-  const head=el("small",{},g.title);
-  if(g.pause>today())return el("div",{class:"step"},el("div",{},head,g.pause===day(1)?"Resting today":"Paused until "+new Date(g.pause+"T12:00").toLocaleDateString(undefined,{day:"numeric",month:"long"})),
+  const head=el("small",{},`${AREAS[g.area]} ${g.area} · ${g.title}`);
+  const row=(...kids)=>el("div",{class:"step",style:"--c:"+COLORS[g.area]},...kids);
+  if(g.pause>today())return row(el("div",{},head,g.pause===day(1)?"Resting today":"Paused until "+new Date(g.pause+"T12:00").toLocaleDateString(undefined,{day:"numeric",month:"long"})),
    el("button",{type:"button","aria-label":"Resume "+g.title,onclick:()=>{g.pause="";tried="";save();today_card();suggest()}},"Resume"));
-  if(did)return el("div",{class:"step"},el("div",{},head,did.text),el("span",{"aria-label":"Done today"},"✅"));
-  if(!g.step)return el("div",{class:"step"},el("div",{},head,asking?"…":"No step yet"),el("button",{type:"button","aria-label":"Add a step for "+g.title,onclick:()=>edit(g)},"+"));
-  open_++;
-  return el("div",{class:"step"},el("div",{},head,g.step),
-   el("button",{type:"button",class:"primary","aria-label":"Done: "+g.step,onclick:()=>finishStep(g)},"✓"),
-   getCode()&&!framed?el("button",{type:"button",disabled:asking,"aria-label":"Another idea for "+g.title,onclick:()=>suggest([g])},"↻"):null,
+  if(did)return row(el("div",{},head,did.text),el("span",{"aria-label":"Done today"},"✅"));
+  if(g.step)open_++;
+  return row(el("div",{},head,g.step||(asking?"…":"No step yet"),g.step&&g.tip?el("span",{class:"tip"},"💡 "+g.tip):null),
+   g.step?el("button",{type:"button",class:"primary","aria-label":"Done: "+g.step,onclick:()=>finishStep(g)},"✓"):null,
+   el("button",{type:"button","aria-label":"Change the step for "+g.title,onclick:()=>choose(g)},"✎"),
    el("button",{type:"button","aria-label":"Pause "+g.title,onclick:()=>pause(g)},"💤"));
  });
- box.replaceChildren(...[el("p",{},el("b",{},"Today's small steps")),...rows,
-  !open_&&state.goals.some(g=>g.done.some(d=>d.day===today()))?el("p",{},"Well done. That is enough for today ✨"):null,
+ const doneToday=state.goals.filter(g=>g.done.some(d=>d.day===today())).length,total=state.goals.filter(g=>!(g.pause>today())).length;
+ const stars=state.goals.reduce((n,g)=>n+g.done.filter(d=>d.day>=monday()).length,0);
+ box.replaceChildren(...[el("p",{},el("b",{},"Today's small steps")),
+  el("p",{class:"hint"},`${doneToday} of ${Math.max(total,doneToday)} done today · ⭐ ${stars} this week`),
+  el("div",{class:"bar","aria-hidden":"true"},el("i",{style:`width:${total?Math.min(100,100*doneToday/total):0}%`})),
+  ...rows,
+  !open_&&doneToday?el("p",{},"Well done. That is enough for today ✨"):null,
   asking?el("p",{class:"hint",role:"status"},"Thinking of ideas…"):null,
   aiProblem?el("p",{class:"hint",role:"alert"},aiProblem):null,
   el("div",{class:"row"},!getCode()&&!framed?btn("Turn on AI suggestions",()=>aiSettings()):null)].filter(Boolean));
+}
+const monday=()=>{const d=new Date();return day(-((d.getDay()+6)%7))};
+function setStep(g,text,tip,own){g.step=text.slice(0,140);g.tip=tip||"";g.stepDay=today();g.own=own;save();render()}
+function choose(g){
+ const own=el("input",{value:g.step,maxlength:140,id:"own"}),list=el("div",{class:"ideas",role:"status"});
+ const focus=el("input",{value:g.focus,maxlength:140,id:"focus",placeholder:g.key==="invest"?"e.g. index funds, explained simply":"e.g. something outdoors"});
+ const mins=el("select",{id:"mins"},...[2,10,30].map(m=>el("option",{value:m,selected:m===g.minutes},m+" minutes")));
+ const keep=()=>{g.focus=focus.value.trim();g.minutes=+mins.value;save()};
+ const more=btn("Show me 3 ideas",async()=>{keep();more.disabled=true;list.textContent="Thinking…";
+  try{const a=await ask({kind:"ideas",goals:[payload(g,g.step)]});const got=(a.steps||[]).filter(x=>str(x.step)).slice(0,3);if(!got.length)throw new Error();
+   list.replaceChildren(...got.map(x=>btn(x.step,()=>{setStep(g,x.step,str(x.tip),false);close()})))}
+  catch{list.textContent=getCode()?"No ideas right now. Try again, or write your own.":"Your code was not accepted. Turn on AI again."}
+  more.disabled=false});
+ open(el("h2",{},`${AREAS[g.area]} ${g.title}`),el("label",{for:"own"},"Today's step (write your own)"),own,
+  el("label",{for:"focus"},"What should ideas focus on?"),focus,el("label",{for:"mins"},"Time I have"),mins,
+  getCode()&&!framed?el("div",{class:"row"},more):null,list,
+  el("div",{class:"row"},btn("Save",()=>{keep();const t=own.value.trim();if(t!==g.step)setStep(g,t,"",t!=="");else render();close()},"primary"),btn("Cancel",close)));
+}
+function cheer(){const bits=["🎉","✨","⭐","💜","🌸"];for(let i=0;i<18;i++){const c=el("span",{class:"confetti","aria-hidden":"true",style:`left:${Math.random()*95}vw;animation-delay:${Math.random()*.4}s`},bits[i%5]);document.body.append(c);setTimeout(()=>c.remove(),2200)}}
+function side_card(){
+ const box=$("#side"),v=state.side;box.hidden=!state.goals.length;
+ const idea=v.week===monday()?v.idea:null;
+ const about=()=>{const t=el("textarea",{rows:3,maxlength:300,id:"about",placeholder:"What you enjoy and are good at, and hours free at the weekend"});t.value=v.about;
+  open(el("h2",{},"About your weekend"),el("label",{for:"about"},"So the ideas fit you"),t,el("div",{class:"row"},btn("Save",()=>{v.about=t.value.trim();save();close()},"primary"),btn("Cancel",close)))};
+ const tried_=()=>{const done=r=>()=>{v.result=r;v.past.unshift({title:idea.title,result:r});v.past=v.past.slice(0,20);save();close();side_card();cheer()};
+  open(el("h2",{},"How did it go?"),el("div",{class:"row"},btn("Loved it",done("loved it"),"primary"),btn("It was okay",done("okay")),btn("Not for me",done("not for me")),btn("Cancel",close)))};
+ box.replaceChildren(...[el("h2",{},"🚀 This weekend's side hustle"),
+  ...(idea?[el("p",{},el("b",{},idea.title)),el("p",{},idea.why),el("ol",{},...idea.steps.map(x=>el("li",{},x))),idea.cost?el("p",{class:"hint"},"Cost to try: "+idea.cost):null,
+    v.result?el("p",{},`Tried: ${v.result}. A new idea comes next week.`):v.chosen?el("p",{},"You're trying this one. Have fun! 🙌"):null]
+   :[el("p",{},getCode()?"One new idea each week, small enough to try in a weekend.":"Turn on AI to get one new idea each week.")]),
+  sideProblem?el("p",{class:"hint",role:"alert"},sideProblem):null,
+  el("div",{class:"row"},
+   idea&&!v.chosen&&!v.result?btn("I'll try it",()=>{v.chosen=true;save();side_card();cheer()},"primary"):null,
+   idea&&v.chosen&&!v.result?btn("I tried it",tried_,"primary"):null,
+   getCode()&&!framed&&!v.result?btn(sideBusy?"Thinking…":idea?"Another idea":"Give me an idea",()=>newSide(true)):null,
+   btn("About me",about))].filter(Boolean));
+}
+let sideBusy=false,sideProblem="",sideTried="";
+async function newSide(asked){
+ const v=state.side;
+ if(framed||!getCode()||sideBusy)return;
+ if(!asked&&(v.week===monday()&&v.idea||sideTried===today()))return;
+ sideTried=today();sideBusy=true;sideProblem="";side_card();
+ try{
+  const skip=v.idea?[v.idea.title]:[];
+  const a=await ask({kind:"side",about:v.about,past:[...skip.map(t=>({title:t,result:"skipped"})),...v.past.slice(0,10)]});
+  const idea=cleanIdea(a.idea);if(!idea)throw new Error();
+  state.side.idea=idea;state.side.week=monday();state.side.chosen=false;state.side.result="";save();
+ }catch{sideProblem="No idea right now. Try again later."}
+ sideBusy=false;side_card();
 }
 const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 function pause(g){
@@ -154,7 +226,7 @@ function pause(g){
  open(el("h2",{},"Pause this goal"),el("p",{},g.title),el("div",{class:"row"},btn("Not today",set(1),"primary"),btn("1 week",set(7)),btn("2 weeks",set(14)),btn("Cancel",close)));
 }
 function finishStep(g){
- g.done.unshift({text:g.step,day:today()});g.step="";g.own=false;save();render();
+ g.done.unshift({text:g.step,day:today()});g.step="";g.tip="";g.own=false;save();render();cheer();
 }
 function view(g){
  const sec=(h,t)=>t?el("div",{},el("label",{},h),el("div",{},t)):null;
@@ -176,9 +248,9 @@ function edit(g){
  const note=el("p",{class:"hint",role:"alert"});
  open(el("h2",{},g?"Edit goal":"New goal"),...f("Area",area),...f("Goal",title),...f("Picture",file),...f("Why it matters",why),...f("Done looks like",fin),...f("Next small step",step),note,
   el("div",{class:"row"},btn("Save",async()=>{await pending;if(!title.value.trim()){note.textContent="Give the goal a name first.";return}
-    const v={area:area.value,title:title.value.trim(),why:why.value.trim(),finish:fin.value.trim(),step:step.value.trim(),photo:d.photo,own:step.value.trim()!==""&&(step.value.trim()!==(g?g.step:"")||!!g?.own),stepDay:today()};
+    const v={area:area.value,title:title.value.trim(),why:why.value.trim(),finish:fin.value.trim(),step:step.value.trim(),tip:step.value.trim()===(g?g.step:"")?g?.tip||"":"",photo:d.photo,own:step.value.trim()!==""&&(step.value.trim()!==(g?g.step:"")||!!g?.own),stepDay:today()};
     const before=JSON.stringify(state);
-    if(g)Object.assign(g,v);else state.goals.push({id:"g"+Date.now(),done:[],...v});
+    if(g)Object.assign(g,v);else state.goals.push({id:"g"+Date.now(),done:[],focus:"",minutes:10,...v});
     if(save()){render();close();if(!v.step)suggest()}else state=JSON.parse(before),render()},"primary"),
    btn("Cancel",close),
    g?btn("Delete",()=>open(el("p",{},`Delete “${g.title}”? This cannot be undone.`),el("div",{class:"row"},btn("Delete",()=>{state.goals=state.goals.filter(x=>x.id!==g.id);save();render();close()},"danger"),btn("Keep it",close))),"danger"):null));
@@ -217,17 +289,39 @@ function pick(){
    const before=JSON.stringify(state);
    // Unticking removes a preset goal only if it has no history or personal content.
    state.goals=state.goals.filter(g=>!preset(g)||chosen.has(g.key)||g.done.length||g.photo||g.why||g.finish);
-   for(const c of COMMON)if(chosen.has(c.key)&&!state.goals.some(g=>g.key===c.key))state.goals.push({id:"g-"+c.key,key:c.key,area:c.area,title:c.title,step:c.step,why:"",finish:"",photo:"",done:[],own:false,stepDay:""});
+   for(const c of COMMON)if(chosen.has(c.key)&&!state.goals.some(g=>g.key===c.key))state.goals.push({id:"g-"+c.key,key:c.key,area:c.area,title:c.title,step:c.step,why:"",finish:"",photo:"",done:[],own:false,stepDay:"",focus:"",minutes:10,tip:""});
    if(!save()){state=JSON.parse(before);render();return}
-   tried="";close();render();suggest()},"primary"),btn("Cancel",close)));
+   tried="";close();render();suggest().then(()=>newSide())},"primary"),btn("Cancel",close)));
 }
+async function send(body,code){
+ return fetch(API,{method:"POST",headers:{"Content-Type":"application/json","X-Goalmap-Code":code},signal:AbortSignal.timeout(70000),body:JSON.stringify(body)});
+}
+async function ask(body){
+ const res=await send(body,getCode());
+ if(res.status===401||res.status===403){setCode("");render();throw new Error("code")}
+ if(!res.ok)throw new Error();
+ return res.json();
+}
+const payload=(g,skip)=>({title:g.title,area:g.area,why:g.why,finish:g.finish,focus:g.focus,minutes:g.minutes,recent:g.done.slice(0,5).map(d=>d.text),skip:skip||""});
 function aiSettings(problem=""){
  if(framed){alertBox("AI suggestions work in the online app, not in this preview.");return}
- const i=el("input",{type:"password",autocomplete:"off",id:"code",placeholder:getCode()?"A code is saved":""});
- open(el("h2",{},"AI suggestions"),el("p",{class:"hint"},"Enter your access code once. It stays on this device."),problem?el("p",{role:"alert"},problem):null,el("label",{for:"code"},"Access code"),i,
-  el("div",{class:"row"},btn("Save",()=>{if(!i.value.trim())return;setCode(i.value.trim());tried="";aiProblem="";close();render();suggest()},"primary"),getCode()?btn("Turn off",()=>{setCode("");aiProblem="";close();render()}):null,btn("Cancel",close)));
+ const i=el("input",{type:"password",autocomplete:"current-password",autocapitalize:"off",spellcheck:"false",id:"code"});
+ const show=el("input",{type:"checkbox",onchange:()=>i.type=show.checked?"text":"password"});
+ const note=el("p",{role:"status"},problem);
+ const check=btn(getCode()?"Check connection":"Connect",async()=>{
+  const code=i.value.trim()||getCode();if(!code){note.textContent="Type or paste your code first.";return}
+  check.disabled=true;note.textContent="Checking…";
+  try{const res=await send({kind:"check"},code);
+   if(res.status===401||res.status===403)note.textContent="That code is not accepted. Check for a missing character.";
+   else if(!res.ok||(await res.json()).ok!==true)note.textContent="Your server answered, but the AI did not. Try again in a minute.";
+   else{setCode(code);tried="";sideTried="";aiProblem="";render();note.textContent="✅ Connected. You can close this.";suggest().then(()=>newSide())}
+  }catch{note.textContent="Could not reach your server. Check your internet and try again."}
+  check.disabled=false},"primary");
+ open(el("h2",{},"AI suggestions"),el("p",{class:"hint"},getCode()?"A code is saved on this device.":"Enter your access code once. It stays on this device."),
+  el("label",{for:"code"},getCode()?"New code (optional)":"Access code"),i,el("label",{class:"check"},show,"Show the code"),note,
+  el("div",{class:"row"},check,getCode()?btn("Turn off",()=>{setCode("");aiProblem="";close();render()}):null,btn("Close",close)));
 }
-// Without an argument: refresh today's ideas once. With goals: ask for a different idea.
+// Without an argument: refresh today's steps once. With goals: ask for other steps.
 async function suggest(only){
  if(framed||!getCode()||asking)return;
  if(!only&&tried===today())return;
@@ -238,17 +332,13 @@ async function suggest(only){
  try{
   for(let from=0;from<all.length;from+=8){
    const list=all.slice(from,from+8);
-   const res=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json","X-Goalmap-Code":getCode()},signal:AbortSignal.timeout(70000),
-    body:JSON.stringify({goals:list.map(g=>({title:g.title,area:g.area,why:g.why,finish:g.finish,recent:g.done.slice(0,5).map(d=>d.text),skip:only?g.step:""}))})});
-   if(res.status===401||res.status===403){setCode("");asking=false;render();aiSettings("That code was not accepted.");return}
-   if(!res.ok)throw new Error();
-   const a=await res.json();if(!Array.isArray(a.steps))throw new Error();
+   const a=await ask({goals:list.map(g=>payload(g))});if(!Array.isArray(a.steps))throw new Error();
    let got=0;
-   for(const x of a.steps){const g=list[x?.n],now=g&&state.goals.find(y=>y.id===g.id);if(now&&str(x.step)){now.step=x.step.slice(0,140);now.stepDay=today();now.own=false;got++}}
+   for(const x of a.steps){const g=list[x?.n],now=g&&state.goals.find(y=>y.id===g.id);if(now&&str(x.step)){now.step=x.step.slice(0,140);now.tip=str(x.tip).slice(0,300);now.stepDay=today();now.own=false;got++}}
    if(!got)throw new Error();
    save();
   }
- }catch{aiProblem="No new ideas right now. These steps still count."}
+ }catch{aiProblem=getCode()?"No new ideas right now. These steps still count.":"Your code was not accepted. Tap “Turn on AI”."}
  asking=false;render();
 }
 $("#pick").addEventListener("click",pick);
@@ -259,8 +349,8 @@ addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt_=e;$("#inst
 if(!framed&&!standalone&&/iphone|ipad|ipod/i.test(navigator.userAgent))$("#install").hidden=false;
 $("#install").addEventListener("click",async()=>{if(prompt_){prompt_.prompt();await prompt_.userChoice;prompt_=null;$("#install").hidden=true}else alertBox("In Safari, tap the Share button and then “Add to Home Screen”.")});
 if(!framed&&"serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!dlg.open){render();suggest()}});
-render();suggest();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!dlg.open){render();suggest().then(()=>newSide())}});
+render();suggest().then(()=>newSide());
 </script>
 </body>
 </html>
