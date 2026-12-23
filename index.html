@@ -93,7 +93,8 @@ footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
 <button id="remind">Daily reminder</button>
 <button id="backup">Backup</button>
 </footer>
-<p class="hint">Your map is stored on this device. With AI on, your goals, recent steps and side hustle notes are sent to your server and to the AI provider. Pictures are never sent. Version 13.</p>
+<p class="hint" id="saved" role="status"></p>
+<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 14.</p>
 </main>
 <dialog id="dlg"></dialog>
 <script>
@@ -136,7 +137,7 @@ let state;try{const raw=localStorage.getItem(KEY);state=raw?clean(JSON.parse(raw
 state.goals=state.goals.filter(g=>!untouched(g));
 // Once: drop today's suggested steps so that improved suggestions replace them.
 try{if(!localStorage.getItem("goalmap.fresh1")){for(const g of state.goals)if(!g.own&&g.stepDay){g.step="";g.stepDay=""}localStorage.setItem("goalmap.v1",JSON.stringify(state));localStorage.setItem("goalmap.fresh1","1")}}catch{}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch{alertBox("This could not be saved. The device storage may be full, so try a smaller picture.");return false}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));later();return true}catch{alertBox("This could not be saved. The device storage may be full, so try a smaller picture.");return false}}
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const dlg=$("#dlg");
 function open(...nodes){delete dlg.dataset.view;dlg.replaceChildren(...nodes.filter(Boolean));if(!dlg.open)dlg.showModal()}
@@ -388,6 +389,75 @@ $("#backup").addEventListener("click",()=>{
    btn("Close",close)));
 });
 const API="https://n8n.collegaplus.nl/webhook/goalmap-guide",CODE="goalmap.code";
+// Automatic saving: the map and pictures are copied to the person's own server.
+const SAVE_API="https://n8n.collegaplus.nl/webhook/goalmap-save",SYNC="goalmap.sync";
+let syncing=null,again=false,timer=0,waiting=false;
+dlg.addEventListener("close",()=>{if(waiting&&!dlg.open){waiting=false;sync()}});
+const meta=()=>{try{return JSON.parse(localStorage.getItem(SYNC))||{}}catch{return{}}};
+const setMeta=m=>{try{localStorage.setItem(SYNC,JSON.stringify(m))}catch{}};
+const saveNote=t=>{const e=$("#saved");if(e)e.textContent=t};
+function later(){if(!timer&&!syncing&&!getCode())return;clearTimeout(timer);timer=setTimeout(()=>{timer=0;sync()},2500)}
+const sha=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+// The map travels without pictures; each picture is sent once, under its own fingerprint.
+async function pack(){
+ const map=JSON.parse(JSON.stringify(clean(state))),photos=new Map();
+ const ref=async u=>{if(!u||!u.startsWith("data:"))return u;const k="photo:"+await sha(u);photos.set(k,u);return k};
+ for(const g of map.goals){g.photo=await ref(g.photo);g.more=await Promise.all((g.more||[]).map(ref))}
+ return{map,photos,sig:await sha(JSON.stringify(map))};
+}
+async function server(body){
+ const res=await fetch(SAVE_API,{method:"POST",headers:{"Content-Type":"application/json","X-Goalmap-Code":getCode()},signal:AbortSignal.timeout(60000),body:JSON.stringify(body)});
+ if(res.status===401||res.status===403)throw new Error("code");
+ if(!res.ok)throw new Error("server");
+ return res.json();
+}
+async function push(local,base){
+ const sent=new Set(meta().photos||[]);
+ for(const[key,value]of local.photos)if(!sent.has(key)){if((await server({op:"putPhoto",key,value})).ok!==true)throw new Error("server");sent.add(key);setMeta({...meta(),photos:[...sent]})}
+ const r=await server({op:"putMap",map:local.map,base});
+ if(r.conflict){again=true;return}
+ if(!r.ok)throw new Error("server");
+ setMeta({rev:r.rev,sig:local.sig,photos:[...sent]});
+}
+async function pull(remote,local){
+ const map=remote.map,have=new Map(local.photos);
+ const get=async k=>{if(!k||!k.startsWith("photo:"))return k;if(!have.has(k)){const r=await server({op:"get",key:k});if(!r.found)throw new Error("server");have.set(k,r.value)}return have.get(k)};
+ for(const g of map.goals){g.photo=await get(g.photo);g.more=await Promise.all((g.more||[]).map(get))}
+ const next=clean(map);
+ localStorage.setItem(KEY,JSON.stringify(next));state=next;
+ setMeta({rev:remote.rev,sig:(await pack()).sig,photos:[...have.keys()]});
+ render();
+}
+function choose_copy(remote,local){
+ const n=m=>`${m.goals.length} goals, ${m.goals.reduce((t,g)=>t+(g.photo?1:0)+(g.more||[]).length,0)} of your own pictures`;
+ const busy=()=>open(el("p",{role:"status"},"One moment…"));
+ const run=fn=>async()=>{busy();try{await fn();dlg.close();sync()}catch{alertBox("That did not work. Nothing was changed. Try again in a minute.")}};
+ open(el("h2",{},"Two different maps"),
+  el("p",{},`Saved on your server (${new Date(remote.savedAt).toLocaleString()}): ${n(remote.map)}.`),
+  el("p",{},`On this device: ${n(local.map)}.`),
+  el("div",{class:"row"},btn("Use the saved one",run(()=>pull(remote,local)),"primary"),btn("Keep this device's",run(()=>push(local,remote.rev))),btn("Decide later",()=>dlg.close())));
+}
+async function syncOnce(){
+ const r=await server({op:"get",key:"map"}),local=await pack(),m=meta();
+ const remote=r.found?JSON.parse(r.value):null;
+ if(!remote){if(local.map.goals.length)await push(local,"");return true}
+ if(remote.rev===m.rev){if(local.sig!==m.sig)await push(local,m.rev);return true}
+ const untouched_here=m.rev?local.sig===m.sig:!local.map.goals.length;
+ // Never swap the map or ask a question while another screen is open.
+ if(dlg.open){waiting=true;return false}
+ if(untouched_here){await pull(remote,local);return true}
+ choose_copy(remote,local);return false;
+}
+function sync(){
+ if(framed||!getCode()){saveNote(framed?"":"Saved on this device only. Tap “Turn on AI” to also save to your server.");return Promise.resolve()}
+ if(syncing){again=true;return syncing}
+ syncing=(async()=>{
+  try{do{again=false;saveNote("Saving…");const done=await syncOnce();saveNote(done?`✓ Saved on your server at ${new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}`:"Not saved to your server yet.")}while(again&&done)}
+  catch(e){saveNote(e.message==="code"?"Not saved: your access code was not accepted.":"Not saved to your server yet. It will try again.")}
+  syncing=null;
+ })();
+ return syncing;
+}
 const getCode=()=>{try{return localStorage.getItem(CODE)||""}catch{return""}};
 const setCode=v=>{try{v?localStorage.setItem(CODE,v):localStorage.removeItem(CODE)}catch{}};
 // A tap adds or removes a goal straight away, so nothing depends on finding a button further down.
@@ -430,7 +500,7 @@ function aiSettings(problem=""){
   try{const res=await send({kind:"check"},code);
    if(res.status===401||res.status===403)note.textContent="That code is not accepted. Check for a missing character.";
    else if(!res.ok||(await res.json()).ok!==true)note.textContent="Your server answered, but the AI did not. Try again in a minute.";
-   else{setCode(code);tried="";sideTried="";aiProblem="";render();note.textContent="✅ Connected. You can close this.";suggest().then(()=>newSide())}
+   else{setCode(code);tried="";sideTried="";aiProblem="";render();note.textContent="✅ Connected. You can close this.";sync().then(()=>suggest()).then(()=>newSide())}
   }catch{note.textContent="Could not reach your server. Check your internet and try again."}
   check.disabled=false},"primary");
  open(el("h2",{},"AI suggestions"),el("p",{class:"hint"},getCode()?"A code is saved on this device.":"Enter your access code once. It stays on this device."),
@@ -471,8 +541,9 @@ if(!framed&&"serviceWorker"in navigator&&location.protocol.startsWith("http")){
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!reloaded&&!dlg.open){reloaded=true;location.reload()}});
  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>document.addEventListener("visibilitychange",()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{});
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!dlg.open||dlg.dataset.view==="goal")){render();suggest().then(()=>newSide())}});
-render();suggest().then(()=>newSide());
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!dlg.open||dlg.dataset.view==="goal")){render();sync().then(()=>suggest()).then(()=>newSide())}});
+addEventListener("online",()=>sync());
+render();sync().then(()=>suggest()).then(()=>newSide());
 </script>
 </body>
 </html>
