@@ -33,8 +33,6 @@ button.danger{border-color:#a2372f;color:#a2372f}
 .ideas button{display:block;width:100%;text-align:left;border-radius:10px;margin:6px 0}
 .check{display:flex;gap:6px;align-items:center;font-weight:400}
 .check input{width:auto}
-.photos{position:absolute;inset:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(45%,1fr));grid-auto-rows:1fr}
-.photos img{position:static;width:100%;height:100%;object-fit:cover;min-height:0}
 .step .name{border:0;padding:0;color:var(--soft);font-size:.85rem;text-align:left;text-decoration:underline;border-radius:0}
 .confetti{position:fixed;top:-20px;z-index:9;pointer-events:none;font-size:1.3rem;animation:fall 1.6s ease-in forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(420deg);opacity:.2}}
@@ -49,18 +47,25 @@ button.danger{border-color:#a2372f;color:#a2372f}
 #picks span{display:block;font-size:1.6rem}
 #picks em{display:block;font-size:.75rem;font-style:normal}
 .sticky{position:sticky;bottom:-18px;background:var(--card);padding:6px 0 18px;margin-bottom:-18px}
-#board{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.tile{position:relative;aspect-ratio:1;border:0;border-radius:10px;padding:0;overflow:hidden;background:var(--card);border-top:7px solid var(--c,var(--teal));box-shadow:0 3px 10px #0002;color:#fff;text-align:left}
-.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.tile .emoji{position:absolute;inset:0 0 30% 0;display:flex;align-items:center;justify-content:center;font-size:3.6rem}
-.tile .label{position:absolute;left:0;right:0;bottom:0;padding:26px 10px 10px;background:linear-gradient(transparent,#1d0f1ae6)}
-.tile small{display:block;text-transform:uppercase;letter-spacing:.08em;font-size:.68rem;opacity:.85}
-.tile b{font-family:Georgia,serif;font-size:1.02rem;overflow-wrap:anywhere}
-#centre{grid-column:1/-1;order:-1;background:var(--card);border:7px solid var(--rose);border-radius:12px;padding:18px;text-align:center;color:var(--ink);cursor:pointer}
-#year{font-size:2.4rem;letter-spacing:.35em;font-family:Georgia,serif;color:var(--plum)}
-#words{font-size:1.4rem;overflow-wrap:anywhere}
-.tile.add{display:flex;align-items:center;justify-content:center;border:2px dashed var(--plum);color:var(--plum);background:transparent;text-align:center}
-@media(min-width:700px){#board{grid-template-columns:repeat(3,1fr)}#centre{grid-column:2;order:0;grid-row:1/span 1;align-self:stretch;display:flex;flex-direction:column;justify-content:center}}
+#board{margin:12px 0;padding:8px;border-radius:14px;background:#fffdf9;box-shadow:0 6px 22px #3a1f3330}
+.cloud{column-count:2;column-gap:4px}
+@media(min-width:700px){.cloud{column-count:4}}
+.cut{display:block;position:relative;width:100%;margin:0 0 4px;padding:0;border:3px solid #fff;border-radius:3px;background:#fff;break-inside:avoid;box-shadow:0 2px 7px #0004;transform:rotate(var(--r));overflow:visible}
+.cut img{display:block;width:100%;height:auto}
+.cut .art{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:var(--h);padding-bottom:36px;font-size:3.6rem;background:radial-gradient(circle at 30% 20%,#fff9,transparent 60%),linear-gradient(150deg,var(--c),#f3d9c6);color:#fff}
+.cut .art small{font-size:.75rem;text-shadow:0 1px 3px #0008}
+.cut .strip{position:absolute;left:-4px;bottom:12px;max-width:96%;background:#fff;color:#22151f;font:italic 600 .95rem/1.2 Georgia,serif;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;box-shadow:0 2px 5px #0005;transform:rotate(-2deg);text-align:left;overflow-wrap:anywhere}
+.cut .tape{position:absolute;top:-6px;left:22%;width:52%;height:12px;opacity:.93;transform:rotate(var(--t));background:radial-gradient(#fff9 1px,transparent 1.6px) 0 0/6px 6px,var(--g)}
+.cut .won{position:absolute;right:2px;top:2px;font-size:1.6rem;filter:drop-shadow(0 1px 2px #0008)}
+#centre{margin:8px 2px 12px;background:var(--card);border:10px solid var(--rose);outline:3px solid #7a4a86;border-radius:6px;padding:14px;text-align:center;color:var(--ink);cursor:pointer;box-shadow:0 4px 14px #0004;background-image:radial-gradient(#d9b45a40 1.5px,transparent 2px);background-size:14px 14px}
+#year{display:flex;justify-content:center;gap:8px;font:700 2.3rem Georgia,serif}
+#year span{background:#fff;border-radius:50%;width:1.45em;height:1.45em;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px #0004;transform:rotate(var(--r))}
+#words{font:italic 1.6rem Georgia,serif;text-transform:uppercase;letter-spacing:.08em;margin-top:8px;overflow-wrap:anywhere}
+.addmore{width:100%;margin-top:6px;border-style:dashed}
+.pics{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.pics figure{margin:0;position:relative;width:calc(50% - 4px)}
+.pics img{width:100%;border-radius:8px;display:block}
+.pics button{position:absolute;right:4px;top:4px;background:#fffd;padding:2px 9px}
 dialog{width:min(520px,94vw);max-height:90vh;border:0;border-radius:16px;padding:18px;background:var(--card);color:var(--ink)}
 dialog::backdrop{background:#2a1626aa}
 label{display:block;margin:10px 0 2px;font-weight:600;font-size:.9rem}
@@ -72,8 +77,8 @@ footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
 <body>
 <main>
 <header><h1>Goal Map</h1><button id="install" hidden>Install</button></header>
+<section id="board"><div class="cloud" id="top"></div><div id="centre" role="button" tabindex="0"><div id="year"></div><div id="words"></div></div><div class="cloud" id="bottom"></div><button id="more" class="addmore">+ Add a goal</button></section>
 <section id="nudge" aria-live="polite"></section>
-<section id="board"><div id="centre" class="tile-centre" role="button" tabindex="0"><div id="year"></div><div id="words" class="serif"></div></div></section>
 <div id="extra"></div>
 <footer>
 <button id="pick">Choose goals</button>
@@ -107,6 +112,8 @@ const COMMON=[
 ["create","Joy & learning","🎨","Create for fun","Make something small, just for you"],
 ["travel","Travel","⛰️","Travel more","Save one place you want to see"]
 ].map(([key,area,icon,title,step])=>({key,area,icon,title,step}));
+const WORDS={"feel-healthy":"rich in health",sleep:"deep rest",move:"strong and moving",calm:"calm",quit:"breathe free",family:"our family",home:"peaceful home",love:"shared life",save:"abundance",invest:"money flow",debt:"free and light",work:"shine at work",network:"good people",learn:"joyful learning",create:"play and create",travel:"new places"};
+const photosOf=g=>[g.photo,...(g.more||[])].filter(Boolean);
 const starter=()=>({words:"I am enough",hidden:"",side:{about:"",week:"",chosen:false,result:"",idea:null,past:[]},goals:[]});
 const OLD=[["g1","Feel healthy and cared for","Take one quiet 10-minute pause"],["g2","Start my emergency fund","Pick the amount for the first transfer"],["g3","Start well in my new role","Write three goals for the first month"],["g4","A peaceful, shared home","Plan one evening together"],["g5","Have fun creating","Make something small, just for me"]];
 const untouched=g=>!g.done.length&&!g.photo&&!g.why&&!g.finish&&OLD.some(([id,t,st])=>g.id===id&&g.title===t&&g.step===st);
@@ -116,7 +123,7 @@ function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const[
 const str=v=>typeof v==="string"?v:"";
 const cleanIdea=i=>i&&str(i.title)?{title:str(i.title),why:str(i.why),steps:Array.isArray(i.steps)?i.steps.map(str).filter(Boolean).slice(0,4):[],cost:str(i.cost)}:null;
 const cleanSide=v=>({about:str(v?.about),week:str(v?.week),chosen:v?.chosen===true,result:str(v?.result),idea:cleanIdea(v?.idea),past:Array.isArray(v?.past)?v.past.filter(x=>x&&str(x.title)).slice(0,20).map(x=>({title:str(x.title),result:str(x.result)})):[]});
-function clean(d){if(!d||!Array.isArray(d.goals))throw new Error("Not a Goal Map backup");return{words:str(d.words),hidden:str(d.hidden),side:cleanSide(d.side),goals:d.goals.map((g,i)=>({id:str(g.id)||"g"+i+Date.now(),area:Object.hasOwn(AREAS,g.area)?g.area:"Other",title:str(g.title),step:str(g.step),key:str(g.key),stepDay:str(g.stepDay),own:g.own===true,pause:str(g.pause),focus:str(g.focus),minutes:[2,10,30].includes(g.minutes)?g.minutes:10,tip:str(g.tip),why:str(g.why),finish:str(g.finish),photo:/^data:image\/(jpeg|png|webp);base64,/.test(str(g.photo))?g.photo:"",done:Array.isArray(g.done)?g.done.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,day:str(x.day)})):[]}))}}
+function clean(d){if(!d||!Array.isArray(d.goals))throw new Error("Not a Goal Map backup");return{words:str(d.words),hidden:str(d.hidden),side:cleanSide(d.side),goals:d.goals.map((g,i)=>({id:str(g.id)||"g"+i+Date.now(),area:Object.hasOwn(AREAS,g.area)?g.area:"Other",title:str(g.title),step:str(g.step),key:str(g.key),stepDay:str(g.stepDay),own:g.own===true,pause:str(g.pause),focus:str(g.focus),word:str(g.word),more:Array.isArray(g.more)?g.more.filter(u=>/^data:image\/(jpeg|png|webp);base64,/.test(str(u))).slice(0,3):[],minutes:[2,10,30].includes(g.minutes)?g.minutes:10,tip:str(g.tip),why:str(g.why),finish:str(g.finish),photo:/^data:image\/(jpeg|png|webp);base64,/.test(str(g.photo))?g.photo:"",done:Array.isArray(g.done)?g.done.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,day:str(x.day)})):[]}))}}
 let state;try{const raw=localStorage.getItem(KEY);state=raw?clean(JSON.parse(raw)):starter()}catch{state=starter()}
 state.goals=state.goals.filter(g=>!untouched(g));
 // Once: drop today's suggested steps so that improved suggestions replace them.
@@ -126,9 +133,9 @@ const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMon
 const dlg=$("#dlg");
 function open(...nodes){delete dlg.dataset.view;dlg.replaceChildren(...nodes.filter(Boolean));if(!dlg.open)dlg.showModal()}
 // While an area is open, closing a sub-screen goes back to that area.
-let area=null;
-const close=()=>{if(area&&dlg.dataset.view!=="area")showArea();else{area=null;dlg.close()}};
-dlg.addEventListener("close",()=>{if(!dlg.open)area=null});
+let sheet=null;
+const close=()=>{if(sheet&&dlg.dataset.view!=="goal")showGoal();else{sheet=null;dlg.close()}};
+dlg.addEventListener("close",()=>{if(!dlg.open)sheet=null});
 const sideBox=el("section",{id:"side"});
 const btn=(text,fn,cls)=>el("button",{type:"button",class:cls,onclick:fn},text);
 function alertBox(t){open(el("p",{},t),btn("OK",close,"primary"))}
@@ -139,22 +146,25 @@ function prepare(){
  if(changed)save();
 }
 function render(){
- const now=new Date();$("#year").textContent=now.getMonth()===11?now.getFullYear()+1:now.getFullYear();
+ const now=new Date();$("#year").replaceChildren(...String(now.getMonth()===11?now.getFullYear()+1:now.getFullYear()).split("").map((c,i)=>el("span",{style:`--r:${[-6,4,-3,7][i]}deg`},c)));
  $("#words").textContent=state.words||"Tap to write your words";
  prepare();
- const board=$("#board");board.querySelectorAll(".tile").forEach(t=>t.remove());
- const areas=Object.keys(AREAS).filter(a=>state.goals.some(g=>g.area===a));
- for(const a of areas){
-  const goals=state.goals.filter(g=>g.area===a),photos=goals.map(g=>g.photo).filter(Boolean).slice(0,4);
-  const done=goals.filter(g=>g.done.some(d=>d.day===today())).length,waiting=goals.filter(g=>g.step&&!(g.pause>today())&&!g.done.some(d=>d.day===today())).length;
-  const info=[waiting?`${waiting} to do`:"",done?`${done} done ✅`:""].filter(Boolean).join(" · ")||"resting";
-  board.append(el("button",{class:"tile",type:"button",style:"--c:"+COLORS[a],onclick:()=>{area=a;showArea()}},
-   photos.length?el("span",{class:"photos"},...photos.map(u=>el("img",{src:u,alt:""}))):el("span",{class:"emoji","aria-hidden":"true"},AREAS[a]),
-   el("span",{class:"label"},el("small",{},info),el("b",{},a))));
- }
- board.append(el("button",{class:"tile add",type:"button",onclick:()=>edit()},"+ My own goal"));
- // The side hustle lives inside Money. Without a money goal it shows on the front.
- if(!areas.includes("Money"))$("#extra").replaceChildren(sideBox);else $("#extra").replaceChildren();
+ const cuts=[];
+ const tapes=["#2f9c99","#c98a4b","#d98cae"],tilt=[-1.6,1.2,-.7,1.8,-1.1,.6],tall=[190,140,230,165];
+ ordered().forEach(g=>{
+  const pics=photosOf(g),icon=preset(g)?.icon||AREAS[g.area],word=g.word||WORDS[g.key]||g.title;
+  const won=g.done.some(d=>d.day===today());
+  (pics.length?pics:[""]).forEach((src,i)=>{const n=cuts.length;
+   cuts.push(el("button",{type:"button",class:"cut","aria-label":g.title+(won?", done today":""),style:`--r:${tilt[n%6]}deg;--t:${-tilt[(n+2)%6]*2}deg;--g:${tapes[n%3]};--c:${COLORS[g.area]};--h:${tall[n%4]}px`,onclick:()=>{sheet=g.id;showGoal()}},
+    src?el("img",{src,alt:""}):el("span",{class:"art"},icon,el("small",{},"tap to add your picture")),
+    n%2===0?el("span",{class:"tape","aria-hidden":"true"}):null,
+    i===0?el("span",{class:"strip"},word):null,
+    won&&i===0?el("span",{class:"won","aria-hidden":"true"},"🌟"):null))});
+ });
+ const half=Math.ceil(cuts.length/2);
+ $("#top").replaceChildren(...cuts.slice(0,half));$("#bottom").replaceChildren(...cuts.slice(half));
+ // The side hustle lives behind the money pictures. Without a money goal it shows on the front.
+ if(!state.goals.some(g=>g.area==="Money"))$("#extra").replaceChildren(sideBox);else $("#extra").replaceChildren();
  today_card();side_card();
  $("#ai").textContent=getCode()?"AI is on ✓":"Turn on AI";
 }
@@ -164,7 +174,7 @@ function status(){
 }
 function step_row(g){
  const did=g.done.find(d=>d.day===today());
- const name=el("button",{type:"button",class:"name",onclick:()=>view(g)},`${preset(g)?.icon||AREAS[g.area]} ${g.title}`);
+ const name=el("small",{},`${preset(g)?.icon||AREAS[g.area]} ${g.title}`);
  const row=(text,...kids)=>el("div",{class:"step",style:"--c:"+COLORS[g.area]},el("div",{},name,...text),...kids.filter(Boolean));
  if(g.pause>today())return row([el("div",{},g.pause===day(1)?"Resting today":"Paused until "+new Date(g.pause+"T12:00").toLocaleDateString(undefined,{day:"numeric",month:"long"}))],
   el("button",{type:"button","aria-label":"Resume "+g.title,onclick:()=>{g.pause="";tried="";save();render();suggest()}},"Resume"));
@@ -174,25 +184,43 @@ function step_row(g){
   el("button",{type:"button","aria-label":"Change the step for "+g.title,onclick:()=>choose(g)},"✎"),
   el("button",{type:"button","aria-label":"Pause "+g.title,onclick:()=>pause(g)},"💤"));
 }
-function showArea(){
- const goals=state.goals.filter(g=>g.area===area);
- if(!goals.length){area=null;dlg.close();return}
- const top=dlg.dataset.view==="area"?dlg.scrollTop:0;
- open(el("h2",{},`${AREAS[area]} ${area}`),...goals.map(step_row),...status(),area==="Money"?sideBox:null,
-  el("div",{class:"row"},btn("+ Add a goal here",()=>pick(area)),btn("Close",close,"primary")));
- dlg.dataset.view="area";dlg.scrollTop=top;
+function showGoal(){
+ const g=state.goals.find(x=>x.id===sheet);
+ if(!g){sheet=null;dlg.close();return}
+ const top=dlg.dataset.view==="goal"?dlg.scrollTop:0,pics=photosOf(g);
+ const note=el("p",{class:"hint",role:"alert"});
+ const file=el("input",{type:"file",accept:"image/*",multiple:true,id:"add"});
+ file.addEventListener("change",async()=>{
+  for(const f of [...file.files].slice(0,4-photosOf(g).length)){
+   try{const u=await shrink(f),before=JSON.stringify(state),now=state.goals.find(x=>x.id===g.id);
+    if(!now.photo)now.photo=u;else now.more=[...(now.more||[]),u];
+    if(!save()){state=JSON.parse(before);break}
+   }catch{note.textContent="One picture could not be read. Try a JPG or PNG."}
+  }
+  if(sheet===g.id){render()}});
+ const gallery=el("div",{class:"pics"},...pics.map((src,i)=>el("figure",{},el("img",{src,alt:""}),el("button",{type:"button","aria-label":"Remove picture "+(i+1),onclick:()=>{const all=pics.filter((_,j)=>j!==i);g.photo=all[0]||"";g.more=all.slice(1);save();render()}},"✕"))));
+ const word=el("input",{id:"word",value:g.word||WORDS[g.key]||g.title,maxlength:40,onchange:()=>{g.word=word.value.trim();save();render()}});
+ const sec=(h,t)=>t?el("p",{},el("b",{},h+": "),t):null;
+ open(el("h2",{},`${preset(g)?.icon||AREAS[g.area]} ${g.title}`),gallery,
+  pics.length<4?el("label",{for:"add"},pics.length?"Add another picture":"Add your picture"):null,pics.length<4?file:null,note,
+  step_row(g),...status(),sec("Why it matters",g.why),sec("Done looks like",g.finish),
+  g.done.length?el("p",{class:"hint"},`Small steps taken: ${g.done.length}`):null,
+  g.area==="Money"?sideBox:null,
+  el("label",{for:"word"},"Word on the picture"),word,
+  el("div",{class:"row"},btn("Edit plan",()=>edit(g)),btn("Back to my map",close,"primary")));
+ dlg.dataset.view="goal";dlg.scrollTop=top;
 }
 function today_card(){
  const box=$("#nudge");
  if(!state.goals.length){box.replaceChildren(el("p",{},"Start by choosing what you want more of."),btn("Choose my goals",()=>pick(),"primary"));return}
  const doneToday=state.goals.filter(g=>g.done.some(d=>d.day===today())).length,total=state.goals.filter(g=>!(g.pause>today())).length;
  const stars=state.goals.reduce((n,g)=>n+g.done.filter(d=>d.day>=monday()).length,0);
- box.replaceChildren(...[el("p",{},el("b",{},doneToday?"Nice. One step counts ✨":"Open an area and pick one small step")),
+ box.replaceChildren(...[el("p",{},el("b",{},doneToday?"Nice. One step counts ✨":"Tap a picture to see its small step")),
   el("p",{class:"hint"},`${doneToday} done today · ⭐ ${stars} this week`),
   el("div",{class:"bar","aria-hidden":"true"},el("i",{style:`width:${total?Math.min(100,100*doneToday/total):0}%`})),
   ...status(),
   !getCode()&&!framed?el("div",{class:"row"},btn("Turn on AI suggestions",()=>aiSettings())):null].filter(Boolean));
- if(area&&dlg.open&&dlg.dataset.view==="area")showArea();
+ if(sheet&&dlg.open&&dlg.dataset.view==="goal")showGoal();
 }
 const monday=()=>{const d=new Date();return day(-((d.getDay()+6)%7))};
 function setStep(g,text,tip,own){g.step=text.slice(0,140);g.tip=tip||"";g.stepDay=today();g.own=own;save();render()}
@@ -252,12 +280,6 @@ function pause(g){
 function finishStep(g){
  g.done.unshift({text:g.step,day:today()});g.step="";g.tip="";g.own=false;save();render();cheer();
 }
-function view(g){
- const sec=(h,t)=>t?el("div",{},el("label",{},h),el("div",{},t)):null;
- open(el("h2",{},`${AREAS[g.area]} ${g.title}`),sec("Why it matters",g.why),sec("Done looks like",g.finish),sec("Next small step",g.step),
-  g.done.length?el("div",{},el("label",{},`Steps taken: ${g.done.length}`),el("ul",{},...g.done.slice(0,5).map(d=>el("li",{},`${d.text} (${d.day})`)))):null,
-  el("div",{class:"row"},g.step?btn("I did the step",()=>{finishStep(g);close()},"primary"):null,btn("Edit",()=>edit(g)),btn("Close",close)));
-}
 function shrink(file){return new Promise((ok,no)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{const s=Math.min(1,700/Math.max(img.width,img.height)),c=el("canvas",{width:Math.round(img.width*s),height:Math.round(img.height*s)});c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL("image/jpeg",.78))};img.onerror=()=>{URL.revokeObjectURL(url);no()};img.src=url})}
 function edit(g,inArea){
  const d=g?{...g}:{area:inArea||"Health",title:"",why:"",finish:"",step:"",photo:""};
@@ -277,7 +299,7 @@ function edit(g,inArea){
     if(g)Object.assign(g,v);else state.goals.push({id:"g"+Date.now(),done:[],focus:"",minutes:10,...v});
     if(save()){render();close();if(!v.step)suggest()}else state=JSON.parse(before),render()},"primary"),
    btn("Cancel",close),
-   g?btn("Delete",()=>open(el("p",{},`Delete “${g.title}”? This cannot be undone.`),el("div",{class:"row"},btn("Delete",()=>{state.goals=state.goals.filter(x=>x.id!==g.id);save();render();close()},"danger"),btn("Keep it",close))),"danger"):null));
+   g?btn("Delete",()=>open(el("p",{},`Delete “${g.title}”? This cannot be undone.`),el("div",{class:"row"},btn("Delete",()=>{state.goals=state.goals.filter(x=>x.id!==g.id);sheet=null;save();render();close()},"danger"),btn("Keep it",close))),"danger"):null));
 }
 function editWords(){const i=el("input",{value:state.words,maxlength:80});open(el("h2",{},"Your words"),i,el("div",{class:"row"},btn("Save",()=>{state.words=i.value.trim();save();render();close()},"primary"),btn("Cancel",close)))}
 $("#centre").addEventListener("click",editWords);
@@ -315,7 +337,7 @@ function pick(inArea){
   const b=el("button",{type:"button",onclick:()=>{
    const before=JSON.stringify(state),g=mine();
    if(!g)state.goals.push({id:"g-"+c.key,key:c.key,area:c.area,title:c.title,step:c.step,why:"",finish:"",photo:"",done:[],own:false,stepDay:"",focus:"",minutes:10,tip:""});
-   else if(g.done.length||g.photo||g.why||g.finish){note.textContent=`“${c.title}” is on your map and has your notes or history. To remove it, open the goal and tap Edit, then Delete.`;return}
+   else if(g.done.length||photosOf(g).length||g.why||g.finish){note.textContent=`“${c.title}” is on your map and has your notes or history. To remove it, open the goal and tap Edit, then Delete.`;return}
    else state.goals=state.goals.filter(x=>x!==g);
    if(!save())state=JSON.parse(before);else{tried="";note.textContent=mine()?`Added “${c.title}” to ${c.area}.`:`Removed “${c.title}”.`}
    paint();render()}},el("span",{"aria-hidden":"true"},c.icon),c.title,mark);
@@ -373,6 +395,7 @@ async function suggest(only){
  asking=false;render();
 }
 $("#pick").addEventListener("click",()=>pick());
+$("#more").addEventListener("click",()=>pick());
 $("#ai").addEventListener("click",()=>aiSettings());
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
 let prompt_;
@@ -380,7 +403,7 @@ addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt_=e;$("#inst
 if(!framed&&!standalone&&/iphone|ipad|ipod/i.test(navigator.userAgent))$("#install").hidden=false;
 $("#install").addEventListener("click",async()=>{if(prompt_){prompt_.prompt();await prompt_.userChoice;prompt_=null;$("#install").hidden=true}else alertBox("In Safari, tap the Share button and then “Add to Home Screen”.")});
 if(!framed&&"serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!dlg.open||dlg.dataset.view==="area")){render();suggest().then(()=>newSide())}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!dlg.open||dlg.dataset.view==="goal")){render();suggest().then(()=>newSide())}});
 render();suggest().then(()=>newSide());
 </script>
 </body>
