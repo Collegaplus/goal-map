@@ -52,9 +52,6 @@ button.danger{border-color:#a2372f;color:#a2372f}
 @media(min-width:700px){.cloud{column-count:4}}
 .cut{display:block;position:relative;width:100%;margin:0 0 4px;padding:0;border:3px solid #fff;border-radius:3px;background:#fff;break-inside:avoid;box-shadow:0 2px 7px #0004;transform:rotate(var(--r));overflow:visible}
 .cut img{display:block;width:100%;height:auto}
-.cut .art{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:var(--h);padding-bottom:36px;font-size:3.6rem;background:radial-gradient(circle at 30% 20%,#fff9,transparent 60%),linear-gradient(150deg,var(--c),#f3d9c6);color:#fff}
-.cut .art small{font-size:.75rem;text-shadow:0 1px 3px #0008}
-.cut .strip{position:absolute;left:-4px;bottom:12px;max-width:96%;background:#fff;color:#22151f;font:italic 600 .95rem/1.2 Georgia,serif;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;box-shadow:0 2px 5px #0005;transform:rotate(-2deg);text-align:left;overflow-wrap:anywhere}
 .cut .tape{position:absolute;top:-6px;left:22%;width:52%;height:12px;opacity:.93;transform:rotate(var(--t));background:radial-gradient(#fff9 1px,transparent 1.6px) 0 0/6px 6px,var(--g)}
 .cut .won{position:absolute;right:2px;top:2px;font-size:1.6rem;filter:drop-shadow(0 1px 2px #0008)}
 #centre{margin:8px 2px 12px;background:var(--card);border:10px solid var(--rose);outline:3px solid #7a4a86;border-radius:6px;padding:14px;text-align:center;color:var(--ink);cursor:pointer;box-shadow:0 4px 14px #0004;background-image:radial-gradient(#d9b45a40 1.5px,transparent 2px);background-size:14px 14px}
@@ -112,7 +109,7 @@ const COMMON=[
 ["create","Joy & learning","🎨","Create for fun","Make something small, just for you"],
 ["travel","Travel","⛰️","Travel more","Save one place you want to see"]
 ].map(([key,area,icon,title,step])=>({key,area,icon,title,step}));
-const WORDS={"feel-healthy":"rich in health",sleep:"deep rest",move:"strong and moving",calm:"calm",quit:"breathe free",family:"our family",home:"peaceful home",love:"shared life",save:"abundance",invest:"money flow",debt:"free and light",work:"shine at work",network:"good people",learn:"joyful learning",create:"play and create",travel:"new places"};
+const AREA_ART={Health:"feel-healthy",Money:"save",Work:"work","Home & love":"home","Joy & learning":"create",Travel:"travel",Other:"calm"};
 const photosOf=g=>[g.photo,...(g.more||[])].filter(Boolean);
 const starter=()=>({words:"I am enough",hidden:"",side:{about:"",week:"",chosen:false,result:"",idea:null,past:[]},goals:[]});
 const OLD=[["g1","Feel healthy and cared for","Take one quiet 10-minute pause"],["g2","Start my emergency fund","Pick the amount for the first transfer"],["g3","Start well in my new role","Write three goals for the first month"],["g4","A peaceful, shared home","Plan one evening together"],["g5","Have fun creating","Make something small, just for me"]];
@@ -152,13 +149,12 @@ function render(){
  const cuts=[];
  const tapes=["#2f9c99","#c98a4b","#d98cae"],tilt=[-1.6,1.2,-.7,1.8,-1.1,.6],tall=[190,140,230,165];
  ordered().forEach(g=>{
-  const pics=photosOf(g),icon=preset(g)?.icon||AREAS[g.area],word=g.word||WORDS[g.key]||g.title;
+  const pics=photosOf(g),art=`art/${preset(g)?.key||AREA_ART[g.area]}.jpg`;
   const won=g.done.some(d=>d.day===today());
   (pics.length?pics:[""]).forEach((src,i)=>{const n=cuts.length;
    cuts.push(el("button",{type:"button",class:"cut","aria-label":g.title+(won?", done today":""),style:`--r:${tilt[n%6]}deg;--t:${-tilt[(n+2)%6]*2}deg;--g:${tapes[n%3]};--c:${COLORS[g.area]};--h:${tall[n%4]}px`,onclick:()=>{sheet=g.id;showGoal()}},
-    src?el("img",{src,alt:""}):el("span",{class:"art"},icon,el("small",{},"tap to add your picture")),
+    el("img",{src:src||art,alt:""}),
     n%2===0?el("span",{class:"tape","aria-hidden":"true"}):null,
-    i===0?el("span",{class:"strip"},word):null,
     won&&i===0?el("span",{class:"won","aria-hidden":"true"},"🌟"):null))});
  });
  const half=Math.ceil(cuts.length/2);
@@ -199,14 +195,12 @@ function showGoal(){
   }
   if(sheet===g.id){render()}});
  const gallery=el("div",{class:"pics"},...pics.map((src,i)=>el("figure",{},el("img",{src,alt:""}),el("button",{type:"button","aria-label":"Remove picture "+(i+1),onclick:()=>{const all=pics.filter((_,j)=>j!==i);g.photo=all[0]||"";g.more=all.slice(1);save();render()}},"✕"))));
- const word=el("input",{id:"word",value:g.word||WORDS[g.key]||g.title,maxlength:40,onchange:()=>{g.word=word.value.trim();save();render()}});
  const sec=(h,t)=>t?el("p",{},el("b",{},h+": "),t):null;
  open(el("h2",{},`${preset(g)?.icon||AREAS[g.area]} ${g.title}`),gallery,
   pics.length<4?el("label",{for:"add"},pics.length?"Add another picture":"Add your picture"):null,pics.length<4?file:null,note,
   step_row(g),...status(),sec("Why it matters",g.why),sec("Done looks like",g.finish),
   g.done.length?el("p",{class:"hint"},`Small steps taken: ${g.done.length}`):null,
   g.area==="Money"?sideBox:null,
-  el("label",{for:"word"},"Word on the picture"),word,
   el("div",{class:"row"},btn("Edit plan",()=>edit(g)),btn("Back to my map",close,"primary")));
  dlg.dataset.view="goal";dlg.scrollTop=top;
 }
