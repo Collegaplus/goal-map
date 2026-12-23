@@ -16,18 +16,19 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-ap
 main{max-width:920px;margin:0 auto;padding:16px}
 h1,h2,.serif{font-family:Georgia,"Times New Roman",serif}
 header{display:flex;align-items:center;justify-content:space-between;gap:8px}
-h1{font-size:1.7rem;margin:0;background:linear-gradient(90deg,var(--plum),var(--copper),var(--teal));-webkit-background-clip:text;background-clip:text;color:transparent}
+@font-face{font-family:"Map Title";src:url(title.woff2) format("woff2");font-weight:700;font-display:swap}
+h1{font-family:"Map Title",Georgia,serif;font-weight:700;font-size:2.8rem;line-height:1.2;margin:0;padding:0 4px;background:linear-gradient(90deg,#7b2d8e,#d6336c,#e8950c);-webkit-background-clip:text;background-clip:text;color:transparent}
 button,.btn{font:inherit;border:1px solid var(--plum);background:transparent;color:var(--plum);border-radius:999px;padding:8px 16px;cursor:pointer;text-decoration:none;display:inline-block}
 button.primary{background:var(--plum);color:#fff}
 button.danger{border-color:#a2372f;color:#a2372f}
-#nudge{background:var(--card);border-left:6px solid var(--teal);border-radius:12px;padding:12px 16px;margin:14px 0;box-shadow:0 2px 8px #0001}
+#nudge{background:var(--card);border-left:6px solid #d6336c;border-radius:12px;padding:12px 16px;margin:14px 0;box-shadow:0 2px 8px #0001}
 #nudge p{margin:0 0 8px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 #side{background:linear-gradient(135deg,#fff3dc,#fbe3ee);border-radius:14px;padding:14px 16px;margin:14px 0;box-shadow:0 2px 8px #0001}
 #side p{margin:0 0 8px}
 #side h2{margin:0 0 6px;font-size:1.15rem}
-.bar{height:10px;border-radius:9px;background:#eadfe6;overflow:hidden;margin:4px 0 8px}
-.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--rose),var(--copper));transition:width .5s}
+.bar{height:18px;border-radius:99px;background:#f6dce8;overflow:hidden;margin:6px 0 10px;box-shadow:inset 0 1px 3px #7b2d8e33}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7b2d8e,#d6336c,#ffb703);transition:width .5s}
 .step{border-left:5px solid var(--c,var(--teal));padding-left:8px!important}
 .step .tip{display:block;font-size:.85rem;color:var(--soft);margin-top:3px}
 .ideas button{display:block;width:100%;text-align:left;border-radius:10px;margin:6px 0}
@@ -82,6 +83,9 @@ footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
 .mile input:first-child{flex:1 1 100%}.mile input[type=date]{flex:1}
 .check input{width:auto;flex:none}ul.miles{list-style:none;padding:0}.keep{white-space:pre-wrap}.due{background:#f6e3ea;border-radius:12px;padding:10px 12px}
 #nudge button{max-width:100%}
+.tabs{display:flex;gap:6px;margin:0 0 10px}.tabs button{flex:1;padding-left:4px;padding-right:4px}
+.goalname{border:0;background:none;padding:6px 0;font-weight:700;text-align:left;color:var(--ink)}
+ul.over{list-style:none;padding:0;margin:0 0 10px}ul.over li{display:flex;gap:8px;padding:3px 0}ul.over small{color:var(--soft)}
 </style>
 </head>
 <body>
@@ -98,7 +102,7 @@ footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
 <button id="backup">Backup</button>
 </footer>
 <p class="hint" id="saved" role="status"></p>
-<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 16.</p>
+<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 17.</p>
 </main>
 <dialog id="dlg"></dialog>
 <script>
@@ -313,6 +317,35 @@ function proposal(id,text,a){
    if(save()){render();close();cheer()}else state=JSON.parse(before)},"primary"),
    btn("Change my update",()=>{update(g);$("#up").value=text}),btn("Cancel",close)));
 }
+// Steps taken and milestones, looking back and ahead over the chosen period.
+const PERIODS={Day:[0,0],Week:[6,7],Month:[30,31],Year:[364,365]};
+function overview(period="Day"){
+ const[back,ahead]=PERIODS[period],from=day(-back),to=day(ahead),now=today();
+ const go=g=>()=>{sheet=g.id;showGoal()};
+ const blocks=state.goals.map(g=>{
+  const lines=[],done=g.done.filter(d=>d.day>=from),paused=g.pause>now;
+  const li=(mark,text,when)=>lines.push(el("li",{},el("span",{"aria-hidden":"true"},mark),el("span",{},text,when?el("small",{}," · "+when):null)));
+  for(const d of done)li("✅",d.text,period==="Day"?"":nice(d.day));
+  if(paused)li("💤","Paused","until "+nice(g.pause));
+  else if(g.step&&!done.some(d=>d.day===now))li("⬜",g.step,"today");
+  for(const t of g.queue||[])if(period!=="Day")li("➡️",t,"next");
+  for(const m of g.milestones||[]){
+   if(m.done)continue;
+   if(m.date&&m.date<now)li("📅",m.text,"was "+nice(m.date));
+   else if(m.date?m.date<=to:period==="Year")li("🚩",m.text,m.date?nice(m.date):"no date yet");
+  }
+  return lines.length?el("section",{},el("button",{type:"button",class:"goalname",onclick:go(g)},`${preset(g)?.icon||AREAS[g.area]} ${g.title}`),el("ul",{class:"over"},...lines)):null;
+ }).filter(Boolean);
+ const count=state.goals.reduce((n,g)=>n+g.done.filter(d=>d.day>=from).length,0);
+ const label={Day:"today",Week:"in the last 7 days",Month:"in the last month",Year:"in the last year"}[period];
+ const coming={Day:"today",Week:"in the next 7 days",Month:"in the next month",Year:"in the next 12 months"}[period];
+ open(el("h2",{},"My overview"),
+  el("div",{class:"tabs",role:"group","aria-label":"Period"},...Object.keys(PERIODS).map(p=>el("button",{type:"button",class:p===period?"primary":"","aria-pressed":String(p===period),onclick:()=>overview(p)},p))),
+  el("p",{class:"hint"},`${count} ${count===1?"step":"steps"} done ${label}. Milestones shown: ${coming}.`),
+  ...(blocks.length?blocks:[el("p",{},"Nothing here yet.")]),
+  el("div",{class:"row"},btn("Back to my map",()=>{sheet=null;dlg.close()},"primary")));
+ dlg.dataset.view="overview";
+}
 function today_card(){
  const box=$("#nudge");
  if(!state.goals.length){box.replaceChildren(el("p",{},"Start by choosing what you want more of."),btn("Choose my goals",()=>pick(),"primary"));return}
@@ -322,6 +355,7 @@ function today_card(){
   el("p",{class:"hint"},`${doneToday} done today · ⭐ ${stars} this week`),
   ...state.goals.filter(overdue).map(g=>btn(`📅 Time for an update: ${g.title}`,()=>{sheet=g.id;showGoal()})),
   el("div",{class:"bar","aria-hidden":"true"},el("i",{style:`width:${total?Math.min(100,100*doneToday/total):0}%`})),
+  el("div",{class:"row"},btn("📋 My overview",()=>overview(),"primary")),
   ...status(),
   !getCode()&&!framed?el("div",{class:"row"},btn("Turn on AI suggestions",()=>aiSettings())):null].filter(Boolean));
  if(sheet&&dlg.open&&dlg.dataset.view==="goal")showGoal();
