@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - test/2027-goal-setter
+      - test/2027-plan-import
 permissions:
   contents: read
 jobs:

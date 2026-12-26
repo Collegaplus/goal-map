@@ -149,7 +149,7 @@ body[data-tab=plan] :is(#board,#nudge,#extra,#me){display:none}
 <button id="backup">Backup</button>
 </footer>
 <p class="hint" id="saved" role="status"></p>
-<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 27.</p>
+<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 27.1.</p>
 </div>
 </main>
 <nav id="tabs" aria-label="Sections">
@@ -913,7 +913,7 @@ function annualRender(){
  });
  box.replaceChildren(...[
   annualHeading(p.started?"Your 2027 plan":"Make 2027 yours",p.theme?"Your intention: "+p.theme:"A little reflection, a few meaningful goals, and gentle steps forward."),
-  el("div",{class:"row"},btn(p.started?"Revisit my reflections":"Start my 2027 journey",annualReflect,"primary"),btn("Choose existing goals",annualChoose),btn("+ New goal",annualNewGoal)),
+  el("div",{class:"row"},btn(p.started?"Revisit my reflections":"Start my 2027 journey",annualReflect,"primary"),btn("Choose existing goals",annualChoose),btn("+ New goal",annualNewGoal),btn("Import 2027 plan",annualImport)),
   !p.started?el("p",{class:"hint"},"Your current board stays as it is. Pick the goals you want to focus on this year; you can always change your mind."):null,
   p.started?el("section",{class:"annual-panel"},el("h3",{},"My compass"),p.proud?el("p",{},el("b",{},"What I’m proud of: "),p.proud):null,p.more?el("p",{},el("b",{},"More of: "),p.more):null,p.less?el("p",{},el("b",{},"Less of: "),p.less):null,!p.proud&&!p.more&&!p.less?el("p",{class:"hint"},"Your reflections are optional. Goals are not a test."):null):null,
   el("section",{class:"annual-panel"},el("h3",{},"Goals I'm taking into 2027"),
@@ -1063,6 +1063,82 @@ function annualMilestones(id){
    const steps=cleanPlannedSteps([...stepRows.children].map(r=>{const [text,why,date,check]=r.querySelectorAll("input");const link=r.querySelector("select");return{id:r.dataset.sid,text:text.value.trim(),milestoneId:milestones.some(m=>m.id===link.value)?link.value:"",why:why.value.trim(),date:date.value,doneOn:check.checked?(r.dataset.doneon||today()):""}}));
    const p=annualData();if(annualSave({...p,started:true,ids:[...p.ids,id]},()=>{x.milestones=milestones;x.planSteps=steps}))close();
   },"primary"),btn("Cancel",close)));
+}
+
+
+// Import a plan-only file. It never replaces a map, current step, photo, history or draft.
+function annualImportDate(value){
+ const s=str(value);if(!/^2027-\d{2}-\d{2}$/.test(s))return "";
+ const d=new Date(s+"T00:00:00Z");return !isNaN(d.getTime())&&d.toISOString().slice(0,10)===s?s:"";
+}
+function annualValidateImport(data){
+ if(!data||data.type!=="goalmap-2027-plan"||data.version!==1||data.year!==2027||!Array.isArray(data.goals)||!data.goals.length||data.goals.length>30)throw new Error("Choose a valid Goal Map 2027 plan file.");
+ const seen=new Set(),norm=s=>str(s).trim();
+ return {goals:data.goals.map(g=>{
+  if(!g||!norm(g.id)||seen.has(g.id)||!Array.isArray(g.milestones)||!Array.isArray(g.steps)||g.milestones.length>12||g.steps.length>60)throw new Error("The file contains an invalid goal plan.");
+  seen.add(g.id);
+  return {id:g.id,title:norm(g.title).slice(0,80),milestones:g.milestones.map(m=>({text:norm(m?.text).slice(0,160),date:annualImportDate(m?.date)})).filter(m=>m.text),
+   steps:g.steps.map(s=>({text:norm(s?.text).slice(0,140),milestone:norm(s?.milestone).slice(0,160),why:norm(s?.why).slice(0,180),date:annualImportDate(s?.date)})).filter(s=>s.text)};
+ })};
+}
+function annualPlanMerge(plan,source){
+ const next=JSON.parse(JSON.stringify(source)),p=cleanAnnual(next.plan2027)||emptyAnnual();
+ const seen=new Set(p.ids),normal=v=>str(v).trim().toLowerCase(),stats={matched:0,milestones:0,steps:0,selected:0,skipped:0},details=[],missing=[];
+ for(const a of plan.goals){
+  const g=next.goals.find(x=>x.id===a.id);
+  if(!g){missing.push(a.title||"An unmatched goal");continue}
+  stats.matched++;if(!seen.has(g.id)){seen.add(g.id);stats.selected++}
+  const out={title:g.title,milestones:0,steps:0};
+  g.milestones=g.milestones||[];g.planSteps=g.planSteps||[];
+  const byText=text=>g.milestones.find(m=>normal(m.text)===normal(text));
+  for(const candidate of a.milestones){
+   if(byText(candidate.text))continue;
+   if(g.milestones.length>=12){stats.skipped++;continue}
+   g.milestones.push({id:annualId("m"),text:candidate.text,date:candidate.date,done:false});out.milestones++;stats.milestones++;
+  }
+  for(const candidate of a.steps){
+   if(g.planSteps.some(s=>normal(s.text)===normal(candidate.text)))continue;
+   if(g.planSteps.length>=60){stats.skipped++;continue}
+   const milestone=candidate.milestone?byText(candidate.milestone):null;
+   if(candidate.milestone&&!milestone){stats.skipped++;continue}
+   if(milestone&&!milestone.id)milestone.id=annualId("m");
+   g.planSteps.push({id:annualId("s"),text:candidate.text,milestoneId:milestone?.id||"",why:candidate.why,date:candidate.date,doneOn:""});
+   out.steps++;stats.steps++;
+  }
+  details.push(out);
+ }
+ next.plan2027={...p,started:p.started||stats.matched>0,ids:[...seen]};return {next,stats,details,missing};
+}
+function annualImport(){
+ sheet=null;const file=el("input",{type:"file",accept:".json,application/json,text/plain",id:"annual-import-file"});
+ const raw=el("textarea",{id:"annual-import-text",rows:4,maxlength:100000,placeholder:"Or paste your 2027 plan JSON"});
+ const note=el("p",{class:"hint",role:"alert"}),review=btn("Review plan",async()=>{
+  review.disabled=true;
+  try{
+   if(file.files[0]?.size>100000)throw new Error("This is not a small plan file. Choose a 2027 plan, not a full map backup.");
+   const text=file.files[0]?await file.files[0].text():raw.value;
+   if(text.length>100000)throw new Error("This plan file is too large.");
+   const plan=annualValidateImport(JSON.parse(text));
+   if(dlg.open&&file.isConnected)annualImportReview(plan);
+  }catch(e){if(note.isConnected)note.textContent=e instanceof SyntaxError?"That file is not a valid JSON plan.":e.message}
+  review.disabled=false;
+ },"primary");
+ open(el("h2",{},"Import 2027 plan"),el("p",{class:"hint"},"Import only milestones and little steps for goals already on your board. Your pictures, history, reflections and current steps stay as they are."),
+  ...field("annual-import-file","Choose your private plan file",file),...field("annual-import-text","Or paste plan text",raw),note,el("div",{class:"row"},review,btn("Cancel",close)));
+}
+function annualImportReview(plan){
+ const preview=annualPlanMerge(plan,state),s=preview.stats,note=el("p",{class:"hint",role:"alert"});
+ const apply=()=>{
+  const latest=annualPlanMerge(plan,state);
+  if(!latest.stats.matched){note.textContent="No matching goals were found. Nothing was changed.";return}
+  if(annualSave(latest.next.plan2027,()=>{state=latest.next})){close()}
+ };
+ open(el("h2",{},"Review your plan"),el("p",{},s.matched+" matching goals · "+s.milestones+" new milestones · "+s.steps+" new little steps."),
+  el("p",{class:"hint"},"These are options for progress, not a new task quota. Existing milestones, completed work and current steps won't be replaced."),
+  el("ul",{},...preview.details.map(d=>el("li",{},d.title+" — "+d.milestones+" milestones, "+d.steps+" steps"))),
+  preview.missing.length?el("p",{class:"hint"},"Unmatched goals (skipped): "+preview.missing.join(", ")):null,
+  s.skipped?el("p",{class:"hint"},s.skipped+" items couldn't be added because their milestone was missing or the goal was full."):null,
+  note,el("div",{class:"row"},s.matched?btn("Add to my 2027 plan",apply,"primary"):null,btn("Cancel",close)));
 }
 
 function show(tab){
