@@ -87,6 +87,7 @@ footer{margin:22px 0;display:flex;flex-wrap:wrap;gap:8px}
 .goalname{border:0;background:none;padding:6px 0;font-weight:700;text-align:left;color:var(--ink)}
 ul.over{list-style:none;padding:0;margin:0 0 10px}ul.over li{display:flex;gap:8px;padding:3px 0}ul.over small{color:var(--soft)}
 .guide{border-bottom:1px dashed #6b3f6b55;margin-bottom:12px;padding-bottom:12px}.guide h3{margin:0 0 6px}.joke{font-style:italic;margin-bottom:6px}
+.companion{border-top:1px solid #dfcfdf;margin:14px 0;padding-top:12px}.companion>summary{font-weight:700;color:#653d69;cursor:pointer}.companion-body{margin-top:12px}.tutor-message{padding:10px 12px;border-radius:12px;margin:9px 0;overflow-wrap:anywhere}.tutor-message p{margin:5px 0}.tutor-me{background:#fffaf6;border:1px solid #e6d7dc;margin-left:12px}.tutor-guide{background:#fff9e9;border:1px solid #ebdfc3;margin-right:12px}.tutor-follow{font-weight:600;color:#653d69}.companion textarea{width:100%;box-sizing:border-box}
 .lessonbox{background:#f3e9f3;border-radius:14px;padding:4px 14px;margin:10px 0}.lesson{white-space:pre-line;line-height:1.55}
 .example{background:#fffdf9;border:1px dashed #6b3f6b66;border-radius:12px;padding:10px 12px;user-select:text}
 .win{margin:2px 0;opacity:.75}
@@ -149,7 +150,7 @@ body[data-tab=plan] :is(#board,#nudge,#extra,#me){display:none}
 <button id="backup">Backup</button>
 </footer>
 <p class="hint" id="saved" role="status"></p>
-<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Version 27.1.</p>
+<p class="hint">Your map is stored on this device. With AI on, your map and pictures are saved on your server. Your goals, recent steps and side hustle notes also go to the AI provider. Pictures never do. Interactive learning conversations are sent only when you tap Send, and saved with your goal. Version 28.</p>
 </div>
 </main>
 <nav id="tabs" aria-label="Sections">
@@ -196,8 +197,9 @@ const cleanSide=v=>({about:str(v?.about),week:str(v?.week),chosen:v?.chosen===tr
 const cleanLayout=l=>{if(!l||typeof l!=="object")return null;const out={};for(const[k,v]of Object.entries(l))if(v&&[v.x,v.y,v.w].every(Number.isFinite))out[k]={x:v.x,y:v.y,w:v.w,z:Number.isFinite(v.z)?v.z:1};return out};
 const cleanMilestones=l=>Array.isArray(l)?l.filter(m=>m&&str(m.text).trim()).slice(0,12).map(m=>({...str(m.id)?{id:str(m.id).slice(0,90)}:{},text:str(m.text).slice(0,160),date:/^\d{4}-\d{2}-\d{2}$/.test(str(m.date))?m.date:"",done:m.done===true})):[];
 const cleanPlannedSteps=l=>Array.isArray(l)?l.filter(s=>s&&str(s.id)&&str(s.text).trim()).slice(0,60).map(s=>({id:str(s.id).slice(0,90),text:str(s.text).slice(0,140),milestoneId:str(s.milestoneId).slice(0,90),why:str(s.why).slice(0,180),date:/^\d{4}-\d{2}-\d{2}$/.test(str(s.date))?s.date:"",doneOn:/^\d{4}-\d{2}-\d{2}$/.test(str(s.doneOn))?s.doneOn:""})):[];
+const cleanLearningChats=l=>Array.isArray(l)?l.filter(x=>x&&str(x.key)&&str(x.title)).slice(0,100).map(x=>({key:str(x.key).slice(0,200),title:str(x.title).slice(0,120),day:str(x.day).slice(0,10),draft:str(x.draft).slice(0,1800),messages:(Array.isArray(x.messages)?x.messages:[]).filter(m=>m&&["learner","companion"].includes(m.role)&&str(m.text)).slice(0,160).map(m=>({role:m.role,text:str(m.text).slice(0,m.role==="learner"?1800:2600),followUp:str(m.followUp).slice(0,300),conceptId:str(m.conceptId).slice(0,140)}))})):[];
 const cleanAnnual=p=>p&&typeof p==="object"?{started:p.started===true,theme:str(p.theme).slice(0,80),proud:str(p.proud).slice(0,1600),more:str(p.more).slice(0,1600),less:str(p.less).slice(0,1600),ids:[...new Set(Array.isArray(p.ids)?p.ids.filter(x=>typeof x==="string"):[])]}:null;
-function clean(d){if(!d||!Array.isArray(d.goals))throw new Error("Not a Goal Map backup");return{...(cleanAnnual(d.plan2027)?{plan2027:cleanAnnual(d.plan2027)}:{}),layout:cleanLayout(d.layout),words:str(d.words),hidden:str(d.hidden),side:cleanSide(d.side),goals:d.goals.map((g,i)=>({id:str(g.id)||"g"+i+Date.now(),area:Object.hasOwn(AREAS,g.area)?g.area:"Other",title:str(g.title),step:str(g.step),key:str(g.key),stepDay:str(g.stepDay),own:g.own===true,pause:str(g.pause),focus:str(g.focus),word:str(g.word),more:Array.isArray(g.more)?g.more.filter(u=>/^data:image\/(jpeg|png|webp);base64,/.test(str(u))).slice(0,3):[],minutes:[2,10,30].includes(g.minutes)?g.minutes:10,tip:str(g.tip),why:str(g.why),finish:str(g.finish),photo:/^data:image\/(jpeg|png|webp);base64,/.test(str(g.photo))?g.photo:"",done:Array.isArray(g.done)?g.done.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,day:str(x.day),note:str(x.note)})):[],draft:str(g.draft),tdraft:str(g.tdraft),milestones:cleanMilestones(g.milestones),...(Array.isArray(g.planSteps)?{planSteps:cleanPlannedSteps(g.planSteps)}:{}),...(str(g.activePlanStep)?{activePlanStep:str(g.activePlanStep).slice(0,90)}:{}),notes:str(g.notes),queue:Array.isArray(g.queue)?g.queue.map(str).filter(Boolean).slice(0,3):[]}))}}
+function clean(d){if(!d||!Array.isArray(d.goals))throw new Error("Not a Goal Map backup");return{...(cleanAnnual(d.plan2027)?{plan2027:cleanAnnual(d.plan2027)}:{}),layout:cleanLayout(d.layout),words:str(d.words),hidden:str(d.hidden),side:cleanSide(d.side),goals:d.goals.map((g,i)=>({id:str(g.id)||"g"+i+Date.now(),area:Object.hasOwn(AREAS,g.area)?g.area:"Other",title:str(g.title),step:str(g.step),key:str(g.key),stepDay:str(g.stepDay),own:g.own===true,pause:str(g.pause),focus:str(g.focus),word:str(g.word),more:Array.isArray(g.more)?g.more.filter(u=>/^data:image\/(jpeg|png|webp);base64,/.test(str(u))).slice(0,3):[],minutes:[2,10,30].includes(g.minutes)?g.minutes:10,tip:str(g.tip),why:str(g.why),finish:str(g.finish),photo:/^data:image\/(jpeg|png|webp);base64,/.test(str(g.photo))?g.photo:"",done:Array.isArray(g.done)?g.done.filter(x=>x&&typeof x.text==="string").map(x=>({text:x.text,day:str(x.day),note:str(x.note)})):[],draft:str(g.draft),tdraft:str(g.tdraft),...(Array.isArray(g.learningChats)?{learningChats:cleanLearningChats(g.learningChats)}:{}),milestones:cleanMilestones(g.milestones),...(Array.isArray(g.planSteps)?{planSteps:cleanPlannedSteps(g.planSteps)}:{}),...(str(g.activePlanStep)?{activePlanStep:str(g.activePlanStep).slice(0,90)}:{}),notes:str(g.notes),queue:Array.isArray(g.queue)?g.queue.map(str).filter(Boolean).slice(0,3):[]}))}}
 let state;try{const raw=localStorage.getItem(KEY);state=raw?clean(JSON.parse(raw)):starter()}catch{state=starter()}
 state.goals=state.goals.filter(g=>!untouched(g));
 // Once: drop today's suggested steps so that improved suggestions replace them.
@@ -492,6 +494,7 @@ async function teach(g,box,again){
    el("div",{class:"row"},btn("Copy the example",e=>navigator.clipboard.writeText(l.example).then(()=>e.target.textContent="Copied ✓",()=>e.target.textContent="Press and hold the text to copy")))]:[]),
   l.try_it?el("p",{},el("b",{},"Try it: "),l.try_it):null,
   l.try_it&&!g.done.some(d=>d.day===today()&&d.text==="Lesson: "+l.title)?answer_box(g,"tdraft",l.try_it):null,
+   companion_box(g,l),
   el("p",{class:"hint"},"Written by AI, so check anything you act on. ",l.search?el("a",{href:"https://www.google.com/search?q="+encodeURIComponent(l.search),target:"_blank",rel:"noopener"},"Read more"):null),
   g.done.some(d=>d.day===today()&&d.text==="Lesson: "+l.title)?el("p",{},el("b",{},"✅ Lesson done")):el("div",{class:"row"},btn("✓ I've done this lesson",()=>{g.done.unshift({text:"Lesson: "+l.title,day:today(),note:(g.tdraft||"").trim()});g.tdraft="";save();render();cheer()},"primary")),
   el("div",{class:"row"},btn("Teach me the next one",()=>teach(g,box,true))))};
@@ -509,6 +512,78 @@ async function teach(g,box,again){
  }catch{box.replaceChildren(el("p",{class:"hint",role:"alert"},"No lesson right now."),el("div",{class:"row"},btn("Try again",()=>teach(g,box,again))))}
 }
 function lesson_box(g){const box=el("div",{class:"lessonbox"});teach(g,box);return box}
+
+// Interactive learning companion: explicit send; each lesson has its own saved conversation.
+const COMPANION_API="https://n8n.collegaplus.nl/webhook/goalmap-ale-companion";
+const companionPending=new Set(),companionErrors=new Map(),companionOpen=new Set();
+const lessonKey=l=>str(l.day)+"|"+str(l.title).slice(0,120);
+const companionSize=()=>JSON.stringify(state.goals.map(g=>g.learningChats||[])).length;
+function companion_box(goal,lesson){
+ const key=lessonKey(lesson),viewKey=goal.id+"|"+key;
+ const gNow=()=>state.goals.find(x=>x.id===goal.id);
+ const recent=()=>gNow()?.learningChats||[];
+ const session=(create=false)=>{
+  const g=gNow();if(!g)return null;
+  let c=(g.learningChats||[]).find(x=>x.key===key);
+  if(!c&&create){if(companionSize()>250000||recent().length>=100)return null;c={key,title:lesson.title.slice(0,120),day:str(lesson.day),draft:"",messages:[]};(g.learningChats||=[]).unshift(c)}
+  return c||null;
+ };
+ const details=el("details",{class:"companion",open:companionOpen.has(viewKey),"data-companion":viewKey});
+ const body=el("div",{class:"companion-body"});details.append(el("summary",{},"🌱 Explore together"),body);
+ details.addEventListener("toggle",()=>{if(details.open){companionOpen.add(viewKey);paint()}else companionOpen.delete(viewKey)});
+ function refresh(){for(const d of document.querySelectorAll("details.companion"))if(d.dataset.companion===viewKey&&d.open)d._companionPaint?.()}
+ async function sendQuestion(){
+  const c=session(),question=str(c?.draft).trim();if(!question||!getCode()||companionPending.has(viewKey))return;
+  if(companionSize()>250000||c.messages.length>=158){companionErrors.set(viewKey,"This conversation has reached its storage limit. Your draft is still saved.");refresh();return}
+  flush();if(!save())return;
+  const history=recent().filter(x=>x.key!==key).slice(0,3).reverse().flatMap(x=>x.messages.slice(-2)).concat(c.messages).slice(-8).map(x=>({role:x.role,text:x.text}));
+  const payload={domain:goal.key==="invest"||goal.area==="Money"?"markets":/\b(ai|artificial intelligence|automation|n8n)\b/i.test(goal.title+" "+lesson.title)?"ai":"core",lesson:{title:lesson.title,lesson:lesson.lesson,example:lesson.example,tryIt:lesson.try_it},question,history};
+  companionPending.add(viewKey);companionErrors.delete(viewKey);refresh();
+  try{
+   const res=await fetch(COMPANION_API,{method:"POST",headers:{"Content-Type":"application/json","X-Goalmap-Code":getCode()},signal:AbortSignal.timeout(110000),body:JSON.stringify(payload)});
+   if(res.status===401||res.status===403)throw new Error("Your AI connection needs attention. Reconnect in Me.");
+   if(!res.ok)throw new Error("The companion is unavailable right now. Your question is saved.");
+   const a=await res.json();
+   if(a.ok!==true||!str(a.reply).trim())throw new Error(str(a.error)||"No reply yet. Your question is saved.");
+   const current=session();if(!current)return;
+   const before={messages:current.messages.slice(),draft:current.draft};
+   current.messages.push({role:"learner",text:question,followUp:"",conceptId:""},{role:"companion",text:str(a.reply).slice(0,2600),followUp:str(a.followUp).slice(0,300),conceptId:str(a.conceptId).slice(0,140)});
+   if(current.draft.trim()===question)current.draft="";
+   if(!save()){current.messages=before.messages;current.draft=before.draft;throw new Error("The reply could not be saved. Your question remains in the draft.")}
+  }catch(e){companionErrors.set(viewKey,e.name==="TimeoutError"?"The reply took too long. Your question is saved; try again when you want.":str(e.message)||"No reply right now. Your question is saved.")}
+  finally{companionPending.delete(viewKey);refresh()}
+ }
+ function paint(){
+  const c=session(),messages=c?.messages||[],pending=companionPending.has(viewKey);
+  const active=document.activeElement,was=active?.dataset?.a===viewKey+":companion",start=was?active.selectionStart:0,end=was?active.selectionEnd:0;
+  const input=el("textarea",{class:"answer",rows:3,maxlength:1800,"data-a":viewKey+":companion","aria-label":"Question for my learning companion",placeholder:"What are you curious about? Ask a question or share what you tried."});
+  input.value=c?.draft||"";
+  const sendButton=btn(pending?"Thinking…":"Send to companion",sendQuestion,"primary");
+  sendButton.disabled=pending||!input.value.trim()||!getCode();
+  input.disabled=pending;
+  input.addEventListener("input",()=>{const x=session(true);if(!x){companionErrors.set(viewKey,"Conversation storage is full; export a backup before adding more.");sendButton.disabled=true;return}x.draft=input.value;sendButton.disabled=!input.value.trim()||!getCode()||pending;clearTimeout(typing);typing=setTimeout(()=>{typing=0;save()},600)});
+  input.addEventListener("blur",flush);
+  const note=companionErrors.get(viewKey);
+  const last=messages.at(-1),past=recent().filter(x=>x.key!==key&&x.messages.length);
+  const bubble=m=>el("div",{class:"tutor-message "+(m.role==="learner"?"tutor-me":"tutor-guide")},el("b",{},m.role==="learner"?"Me":"Learning companion"),el("p",{class:"lesson"},m.text),m.followUp?el("p",{class:"tutor-follow"},m.followUp):null);
+  const fill=text=>{const x=session(true);if(!x)return;if(x.draft.trim()){companionErrors.set(viewKey,"Finish your draft before starting another question.");refresh();return}input.value=x.draft=str(text).slice(0,1800);sendButton.disabled=!input.value.trim()||!getCode();save();input.focus()};
+  body.replaceChildren(el("p",{class:"hint"},"Ask me anything about this lesson. Your question, lesson and recent learning dialogue are sent to ALE's AI provider only when you tap Send. Conversations are saved with your goal. No score, no deadline."),
+   ...messages.map(bubble),
+   messages.length?el("p",{class:"hint",role:"status"},"✓ Conversation saved with this goal."):null,
+   pending?el("p",{class:"hint",role:"status"},"Thinking with you…"):null,
+   note?el("p",{class:"hint",role:"alert"},note):null,
+   input,
+   el("div",{class:"row"},sendButton,gNow()?.tdraft&&!pending?btn("Use my practice notes",()=>fill(gNow().tdraft)):null),
+   !getCode()?el("p",{class:"hint"},"Connect AI in Me to send a question. Your draft stays on your device."):null,
+   last?.followUp&&!pending?btn("Explore that question",()=>fill(last.followUp)):null,
+   past.length?el("details",{},el("summary",{},"Earlier conversations"),...past.map(x=>el("details",{},el("summary",{},x.title),...x.messages.map(bubble)))):null);
+  if(was&&!pending){input.focus({preventScroll:true});input.setSelectionRange(start,end)}
+ }
+ details._companionPaint=paint;
+ if(details.open)paint();
+ return details;
+}
+
 // Room to answer right where the app asks for a list or a few words.
 const asksToWrite=t=>/\b(list|write|note|jot|name|describe|draft|rewrite|choose|pick|think of|post)\b|napisz|wypisz|zapisz|schrijf|noteer/i.test(t||"");
 function answer_box(g,field,label){
@@ -819,7 +894,7 @@ function pick(inArea){
   const b=el("button",{type:"button",onclick:()=>{
    const before=JSON.stringify(state),g=mine();
    if(!g)state.goals.push({id:"g-"+c.key,key:c.key,area:c.area,title:c.title,step:c.step,why:"",finish:"",photo:"",done:[],own:false,stepDay:"",focus:"",minutes:10,tip:""});
-   else if(g.done.length||photosOf(g).length||g.why||g.finish||g.notes||g.draft||g.tdraft||g.milestones?.length){note.textContent=`“${c.title}” is on your map and has your notes or history. To remove it, open the goal and tap Edit, then Delete.`;return}
+   else if(g.done.length||photosOf(g).length||g.why||g.finish||g.notes||g.draft||g.tdraft||g.milestones?.length||g.learningChats?.length){note.textContent=`“${c.title}” is on your map and has your notes or history. To remove it, open the goal and tap Edit, then Delete.`;return}
    else state.goals=state.goals.filter(x=>x!==g);
    if(!save())state=JSON.parse(before);else{tried="";note.textContent=mine()?`Added “${c.title}” to ${c.area}.`:`Removed “${c.title}”.`}
    paint();render()}},el("span",{"aria-hidden":"true"},c.icon),c.title,mark);
