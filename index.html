@@ -894,7 +894,7 @@ function pick(inArea){
   const b=el("button",{type:"button",onclick:()=>{
    const before=JSON.stringify(state),g=mine();
    if(!g)state.goals.push({id:"g-"+c.key,key:c.key,area:c.area,title:c.title,step:c.step,why:"",finish:"",photo:"",done:[],own:false,stepDay:"",focus:"",minutes:10,tip:""});
-   else if(g.done.length||photosOf(g).length||g.why||g.finish||g.notes||g.draft||g.tdraft||g.milestones?.length){note.textContent=`“${c.title}” is on your map and has your notes or history. To remove it, open the goal and tap Edit, then Delete.`;return}
+   else if(g.done.length||photosOf(g).length||g.why||g.finish||g.notes||g.draft||g.tdraft||g.milestones?.length||g.learningChats?.length){note.textContent=`“${c.title}” is on your map and has your notes or history. To remove it, open the goal and tap Edit, then Delete.`;return}
    else state.goals=state.goals.filter(x=>x!==g);
    if(!save())state=JSON.parse(before);else{tried="";note.textContent=mine()?`Added “${c.title}” to ${c.area}.`:`Removed “${c.title}”.`}
    paint();render()}},el("span",{"aria-hidden":"true"},c.icon),c.title,mark);
