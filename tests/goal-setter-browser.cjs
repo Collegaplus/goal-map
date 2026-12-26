@@ -94,6 +94,40 @@ async function journey(browser,url,name,device) {
   console.log('PASS '+name+': Today completion, no automatic milestone completion, reload, backup representation, existing history/draft, non-destructive selection, viewport fit, zero external requests or JS errors.');
  } finally {await ctx.close()}
 }
+async function planImport(browser,url) {
+ const ctx=await browser.newContext({...devices['Pixel 7'],serviceWorkers:'block'}),page=await ctx.newPage(),errors=[],network=[];
+ try {
+  await ctx.route('**/*',r=>{if(r.request().url().startsWith(url))return r.continue();network.push(r.request().url());return r.abort()});
+  page.on('pageerror',err=>errors.push(err.message));
+  await page.addInitScript(seed);
+  await page.goto(url);
+  const old=await page.evaluate(()=>JSON.parse(localStorage.getItem('goalmap.v1')));
+  const dlg=page.locator('dialog'),click=(name)=>page.getByRole('button',{name,exact:true}).click();
+  const fixture={type:'goalmap-2027-plan',version:1,year:2027,goals:[
+   {id:'legacy',title:'Keep my old goal',milestones:[{text:'A new milestone',date:'2027-06-30'}],steps:[{text:'Try one experiment',milestone:'A legacy milestone',why:'Connect the old plan',date:'2027-01-03'},{text:'Review the experiment',milestone:'A new milestone',why:'Learn',date:''}]},
+   {id:'not-found',title:'Unmatched fictional goal',milestones:[],steps:[]}]};
+  await click('2027');
+  const useFile=async()=>{
+   await click('Import 2027 plan');
+   await dlg.locator('input[type=file]').setInputFiles({name:'fictional.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+   await click('Review plan');
+   await dlg.getByText(/Unmatched goals \(skipped\)/).waitFor();
+  };
+  await useFile();
+  assert(await dlg.getByText('1 matching goals · 1 new milestones · 2 new little steps.',{exact:true}).isVisible());
+  await click('Add to my 2027 plan');
+  let saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('goalmap.v1'))),g=saved.goals[0],prev=old.goals[0];
+  assert.equal(saved.goals.length,1);assert.equal(saved.words,old.words);assert.equal(saved.hidden,old.hidden);assert.equal(g.title,prev.title);assert.equal(g.step,prev.step);assert.equal(g.draft,prev.draft);assert.deepEqual(g.done,prev.done);assert.equal(g.milestones[0].date,prev.milestones[0].date);assert.equal(g.milestones[0].done,prev.milestones[0].done);
+  assert.deepEqual(saved.plan2027.ids,['legacy']);assert.equal(g.milestones.length,2);assert.equal(g.planSteps.length,2);assert.equal(g.planSteps[0].milestoneId,g.milestones[0].id);assert.equal(g.planSteps[1].milestoneId,g.milestones[1].id);
+  await useFile();
+  assert(await dlg.getByText('1 matching goals · 0 new milestones · 0 new little steps.',{exact:true}).isVisible());
+  await click('Add to my 2027 plan');
+  saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('goalmap.v1')));assert.equal(saved.goals[0].milestones.length,2);assert.equal(saved.goals[0].planSteps.length,2);
+  await page.reload();await click('2027');assert(await page.locator('#annual .annual-path').getByText('0 of 1 little steps done').first().isVisible());
+  assert.deepEqual(errors,[]);assert.deepEqual(network,[]);
+  console.log('PASS Android Chrome emulation: real file picker, review, ID-only import, existing map/history/draft retained, links correct, unmatched skipped, repeated import does not duplicate, reload persists, no external requests.');
+ } finally {await ctx.close()}
+}
 async function offline(browser,url) {
  const ctx=await browser.newContext({...devices['Pixel 7'], serviceWorkers:'allow'}),page=await ctx.newPage();
  try {
@@ -119,6 +153,7 @@ async function offline(browser,url) {
  try {
   await journey(browser,url,'Desktop Chrome',{viewport:{width:1280,height:850}});
   await journey(browser,url,'Android Chrome emulation',devices['Pixel 7']);
+  await planImport(browser,url);
   await offline(browser,url);
  } finally {await browser.close();server.close()}
 })().catch(err=>{console.error(err);server.close();process.exitCode=1});
