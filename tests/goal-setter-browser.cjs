@@ -28,6 +28,7 @@ async function journey(browser,url,name,device) {
   await page.goto(url);
   await click('2027');
   assert(await page.getByText('Make 2027 yours').isVisible());
+  assert.equal(await page.locator('#annual').evaluate(e=>Array.from(e.childNodes).filter(n=>n.nodeType===3&&n.textContent.trim()==='null').length),0);
   await click('Start my 2027 journey');
   await dlg.locator('#a-proud').fill('Proud of an experiment');
   await dlg.locator('#a-more').fill('Creative time');
@@ -56,6 +57,7 @@ async function journey(browser,url,name,device) {
   await click('Save plan');
   const before=await snapshot(),g=before.goals.find(x=>x.title==='Build a fictional pilot');
   assert.equal(before.plan2027.theme,'Curiosity');
+  assert.equal(await page.locator('#annual').evaluate(e=>Array.from(e.childNodes).filter(n=>n.nodeType===3&&n.textContent.trim()==='null').length),0);
   assert.equal(g.planSteps.length,2);
   assert.equal(g.planSteps[0].milestoneId,g.milestones[0].id);
   assert.equal(before.goals.find(x=>x.id==='legacy').draft,'Old unfinished answer');
