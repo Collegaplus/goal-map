@@ -1,0 +1,24 @@
+name: Goal Map 2027 browser checks
+on:
+  push:
+    branches:
+      - test/2027-goal-setter
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test dependencies
+        run: |
+          npm install --no-save --ignore-scripts playwright
+          npx playwright install --with-deps chromium
+      - name: Verify fictional 2027 planning journey
+        run: node tests/goal-setter-browser.cjs
