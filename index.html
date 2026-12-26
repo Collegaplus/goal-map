@@ -911,7 +911,7 @@ function annualRender(){
   return el("section",{class:"annual-quarter"},el("h3",{},i<4?"Q"+(i+1)+" · "+label:label),
    entries.length?el("ul",{class:"miles"},...entries):null,actions.length?el("div",{},el("small",{},"Planned little steps"),el("ul",{class:"miles"},...actions.map(({g,s})=>el("li",{class:"annual-mile"},s.doneOn?"✓ ":"○ ",s.text,el("small",{},g.title+(s.date?" · "+nice(s.date):"")))))):null,(!entries.length&&!actions.length)?el("p",{class:"hint"},"Room for what matters."):null);
  });
- box.replaceChildren(
+ box.replaceChildren(...[
   annualHeading(p.started?"Your 2027 plan":"Make 2027 yours",p.theme?"Your intention: "+p.theme:"A little reflection, a few meaningful goals, and gentle steps forward."),
   el("div",{class:"row"},btn(p.started?"Revisit my reflections":"Start my 2027 journey",annualReflect,"primary"),btn("Choose existing goals",annualChoose),btn("+ New goal",annualNewGoal)),
   !p.started?el("p",{class:"hint"},"Your current board stays as it is. Pick the goals you want to focus on this year; you can always change your mind."):null,
@@ -930,7 +930,7 @@ function annualRender(){
    })):el("p",{class:"hint"},"No goals chosen for 2027 yet. Start with one that genuinely matters.")),
   el("section",{class:"annual-panel"},el("h3",{},"My year at a glance"),el("p",{class:"hint"},"Dates are guides, not deadlines. Move them anytime."),el("div",{class:"annual-quarters"},...quarters)),
   el("p",{class:"hint"},"The 2027 plan uses your existing board and normal backup. Reflections are not included in AI suggestion prompts; if server saving is enabled, they are saved with your map.")
- );
+ ].filter(Boolean));
 }
 function annualReflect(){
  sheet=null;const p=annualData();
